@@ -8,6 +8,7 @@ import styles from '../../styles/News.module.css';
 import EditEntryModal, { EditPencil } from './EditEntryModal';
 import themeStyles from '../../styles/NewsThemes.module.css';
 import { NEWS_OUTLETS } from '../../constants/outletConstants';
+import LubenShell, { LubenBolt } from './LubenShell';
 import { apiJoin, isVideoUrl } from '../../utils/newsUtils';
 import { sanitizeHtml } from '../../utils/sanitizeHtml';
 import { Skeleton } from 'boneyard-js/react';
@@ -603,36 +604,37 @@ export default function PublicArticleView() {
 
   // 9. LUBEN
   if (article.theme === 'LUBEN') {
+    const heroImg = mediaUrl && !isVideoUrl(article.media_url) ? mediaUrl : null;
     return (
       <div className={`${themeStyles.articleWrapper} ${themeStyles.lubenWrapper}`}>
         {helmet}
         {backBtn}
-        <header className={themeStyles.lubenHeader}>
-          <Link to="/news/outlet/luben" style={{ display: 'flex', alignItems: 'center' }}>
-            <img src={themeObj.logo} alt={themeObj.name} className={themeStyles.lubenLogo} />
-          </Link>
-          <nav className={themeStyles.lubenNav}>
-            {['Videos', 'Nerdcult', 'Abaluben', 'Hot', 'Memes', 'Stories'].map(label => (
-              <Link key={label} to="/news/outlet/luben">{label}</Link>
-            ))}
-          </nav>
-        </header>
-        <div className={themeStyles.mainContent} style={{ marginTop: '2rem' }}>
-          <LeftAdSidebar />
-          <div className={`${themeStyles.articleBody} ${themeStyles.lubenArticle}`}>
-            <h1 className={themeStyles.lubenTitle}>{article.title}</h1>
-            {article.subtitle && <h3 className={themeStyles.lubenSubtitle}>{article.subtitle}</h3>}
-            <div className={themeStyles.lubenMeta}>
-              <span>{article.journalist_name || 'THE NEWSROOM'}</span>
-              <span>{articleDate}</span>
+        <LubenShell theme={themeObj}>
+          <section className={themeStyles.lubenHero} style={heroImg ? { '--hero': `url(${JSON.stringify(heroImg)})` } : undefined}>
+            <div className={themeStyles.lubenHeroText}>
+              <span className={themeStyles.lubenPill}>News</span>
+              <h1 className={themeStyles.lubenTitle}><span>{article.title}</span></h1>
             </div>
-            {renderMedia('8px')}
-            <div className={styles.fsBody} dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.body) }} style={{ marginTop: '2rem', color: 'inherit', fontFamily: 'inherit' }} />
-            <DisclaimerText />
-            <BottomAd />
+          </section>
+          <div className={themeStyles.lubenPaper}>
+            <div className={themeStyles.mainContent}>
+              <LeftAdSidebar />
+              <div className={`${themeStyles.articleBody} ${themeStyles.lubenArticle}`}>
+                {article.subtitle && <h3 className={themeStyles.lubenSubtitle}>{article.subtitle}</h3>}
+                <div className={themeStyles.lubenByline}>
+                  <LubenBolt size={22} />
+                  <strong>{article.journalist_name || 'The Newsroom'}</strong>
+                  <time>{articleDate}</time>
+                </div>
+                {renderMedia('6px')}
+                <div className={styles.fsBody} dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.body) }} style={{ marginTop: '1.5rem', color: 'inherit', fontFamily: 'inherit' }} />
+                <DisclaimerText />
+                <BottomAd />
+              </div>
+              <RightAdSidebar />
+            </div>
           </div>
-          <RightAdSidebar />
-        </div>
+        </LubenShell>
       </div>
     );
   }

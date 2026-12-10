@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Fira+Sans+Extra+Condensed:wght@600&display=swap');
 @import url('https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,300;0,700;1,400&family=Montserrat:wght@400;700;900&family=Oswald:wght@400;700&family=Roboto:wght@400;700;900&family=Poppins:wght@400;700;900&display=swap');
 
 /* Base structure shared across all but overridden */
@@ -522,84 +523,153 @@
 }
 
 /* =========================================
-   9. LUBEN (Dark, magenta-to-red gradient, meme-site energy)
+   9. LUBEN (mirrors luben.tv: black rail + bar, hero with highlighted headline, white reading column)
    ========================================= */
 .lubenWrapper {
-  background-color: #0d0d0f;
+  background-color: #16171a;
   color: #f2f2f5;
   font-family: 'Montserrat', sans-serif;
 }
-.lubenHeader {
-  background-color: #000;
-  border-bottom: 4px solid transparent;
-  border-image: linear-gradient(90deg, #b32089, #e72429) 1;
-  padding: 0.9rem 2rem;
+.lubenShell {
+  flex: 1;
+  display: flex;
+}
+.lubenMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.lubenRail {
+  flex: 0 0 52px;
+  background-color: #0d0d0f;
+}
+.lubenRailInner {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0;
+}
+.lubenRailBolt {
+  display: flex;
+  margin-bottom: 8px;
+}
+.lubenRailLink {
   display: flex;
   align-items: center;
-  gap: 2.5rem;
-}
-.lubenLogo {
-  height: 44px;
-  width: auto;
-}
-.lubenNav {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  flex-wrap: wrap;
-}
-.lubenNav a,
-.lubenNav button {
-  background: none;
-  border: none;
-  border-radius: 999px;
-  color: #f2f2f5;
-  cursor: pointer;
-  font: inherit;
-  font-size: 0.9rem;
-  font-weight: 700;
-  padding: 6px 14px;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #f34aa2;
   text-decoration: none;
-  transition: background 0.2s ease;
+  transition: background 0.2s ease, color 0.2s ease;
 }
-.lubenNav a:hover,
-.lubenNav button:hover,
-.lubenNavActive {
-  background: linear-gradient(90deg, #b32089, #e72429) !important;
-}
-.lubenArticle {
-  background-color: #16171a;
-  border: 1px solid #25262b;
-  border-top: 4px solid #e90f76;
-  border-radius: 8px;
-}
-.lubenTitle {
-  font-weight: 900;
-  font-size: 2.6rem;
-  line-height: 1.15;
+.lubenRailLink:hover,
+.lubenRailActive {
+  background: linear-gradient(90deg, #b32089, #e72429);
   color: #fff;
 }
-.lubenSubtitle {
-  margin: 1.2rem 0;
-  font-size: 1.3rem;
-  font-weight: 600;
-  line-height: 1.35;
-  color: #f34aa2;
-  border-left: 4px solid #e90f76;
-  padding-left: 1rem;
-}
-.lubenMeta {
+.lubenBar {
   display: flex;
-  gap: 1.5rem;
-  flex-wrap: wrap;
-  margin: 1rem 0 1.5rem;
-  color: #9a9a9a;
-  font-size: 0.85rem;
-  font-weight: 700;
-  text-transform: uppercase;
+  align-items: center;
+  justify-content: center;
+  height: 55px;
+  background-color: #000;
 }
-.lubenMeta span:first-child {
-  color: #00b2ff;
+.lubenLogo {
+  height: 34px;
+  width: auto;
+}
+.lubenHero {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 300px;
+  padding: 2rem 3rem;
+  background: linear-gradient(90deg, #4a1d7a, #93278f);
+  overflow: hidden;
+}
+.lubenHero::before {
+  content: '';
+  position: absolute;
+  inset: -20px;
+  background-image: var(--hero);
+  background-size: cover;
+  background-position: center;
+  filter: blur(14px) brightness(0.55);
+}
+.lubenHero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 40%, rgba(0, 0, 0, 0.75) 100%);
+}
+.lubenHeroText {
+  position: relative;
+  z-index: 1;
+  max-width: 900px;
+}
+.lubenPill {
+  display: inline-block;
+  margin-bottom: 0.9rem;
+  padding: 3px 9px;
+  border-radius: 10px;
+  background-color: #93278f;
+  color: #fff;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.lubenTitle {
+  margin: 0;
+  font-family: 'Fira Sans Extra Condensed', 'Roboto Condensed', 'Oswald', sans-serif;
+  font-weight: 600;
+  font-size: clamp(2rem, 5vw, 3.75rem);
+  line-height: 1.45;
+  color: #fff;
+}
+.lubenTitle span {
+  padding: 0 10px 5px;
+  background-color: #000;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.lubenPaper {
+  background-color: #fff;
+  color: #111;
+  padding: 2rem 0;
+}
+.lubenArticle {
+  background: none;
+  color: #111;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+.lubenSubtitle {
+  margin: 0 0 1.2rem;
+  font-size: 1.4rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #111;
+}
+.lubenByline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 0.8rem;
+  margin-bottom: 1.5rem;
+  border-bottom: 1px solid #ddd;
+  font-size: 0.8rem;
+}
+.lubenByline strong {
+  color: #111;
+}
+.lubenByline time {
+  color: #8a8a8a;
 }
 
 /* =========================================
@@ -700,8 +770,7 @@
   .gossipTitle, 
   .skaiTitle, 
   .openTitle,
-  .alterTitle,
-  .lubenTitle {
+  .alterTitle {
     font-size: 1.8rem !important;
     line-height: 1.2 !important;
     word-break: break-word !important;
@@ -715,13 +784,37 @@
   .gossipMeta, 
   .skaiMeta, 
   .openMeta,
-  .alterMeta,
-  .lubenMeta {
+  .alterMeta {
     font-size: 0.8rem !important;
     flex-direction: column !important;
     align-items: center !important;
     text-align: center !important;
     gap: 0.5rem !important;
+  }
+
+  .lubenShell {
+    flex-direction: column;
+  }
+
+  .lubenRail {
+    flex: none;
+  }
+
+  .lubenRailInner {
+    position: static;
+    flex-direction: row;
+    justify-content: flex-start;
+    overflow-x: auto;
+    padding: 6px 8px;
+  }
+
+  .lubenRailBolt {
+    margin: 0 6px 0 0;
+  }
+
+  .lubenHero {
+    min-height: 200px;
+    padding: 1.25rem 1rem;
   }
 
   .alterWatermark {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from 'react';
+import React, { useState, useEffect, useContext, useMemo } from 'react';
 import { Helmet } from 'react-helmet-async';
 import api, { formatApiError } from '../../core/api';
 import { AuthCtx } from '../../core/AuthContext';
@@ -22,6 +22,12 @@ import { toast } from 'sonner';
 // Admin only: loaded on first open, with the server renderer it needs.
 const PrintTool = React.lazy(() => import('../admin/PrintTool'));
 
+// Lowercase and drop accents so "ελλαδα" finds "Ελλάδα".
+const norm = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+const outletOf = (item) => NEWS_OUTLETS[item.theme] || NEWS_OUTLETS['ERT'];
+const writerOf = (item) => item.journalist_name || 'Staff';
+const VIEW_KEY = 'news.viewMode';
+
 export default function News() {
   const { user } = useContext(AuthCtx);
   const queryClient = useQueryClient();
@@ -40,6 +46,16 @@ export default function News() {
   const { isAdmin, isCourt } = roleFlags(user);
 
   const [printToolOpen, setPrintToolOpen] = useState(false);
+
+  // News browsing: cards or compact list, plus search and filters (both views).
+  const [viewMode, setViewMode] = useState(() => (localStorage.getItem(VIEW_KEY) === 'list' ? 'list' : 'cards'));
+  const [query, setQuery] = useState('');
+  const [outletFilter, setOutletFilter] = useState('');
+  const [writerFilter, setWriterFilter] = useState('');
+  const changeView = (mode) => {
+    setViewMode(mode);
+    localStorage.setItem(VIEW_KEY, mode);
+  };
 
   const handlePrintSingleRumor = (item) => {
     setRumorPrintTarget(item);
@@ -192,7 +208,25 @@ export default function News() {
     }
   };
 
-  const newsItems = items;
+  const outletOptions = useMemo(
+    () => [...new Set(items.map(i => i.theme || 'ERT'))].filter(k => NEWS_OUTLETS[k]).sort((a, b) => NEWS_OUTLETS[a].name.localeCompare(NEWS_OUTLETS[b].name)),
+    [newsData] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const writerOptions = useMemo(
+    () => [...new Set(items.map(writerOf))].sort((a, b) => a.localeCompare(b)),
+    [newsData] // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const filtersActive = !!(query.trim() || outletFilter || writerFilter);
+  const newsItems = useMemo(() => {
+    const terms = norm(query).split(/\s+/).filter(Boolean);
+    return items.filter(i => {
+      if (outletFilter && (i.theme || 'ERT') !== outletFilter) return false;
+      if (writerFilter && writerOf(i) !== writerFilter) return false;
+      if (!terms.length) return true;
+      const hay = norm([outletOf(i).name, i.title, i.subtitle, writerOf(i), (i.body || '').replace(/<[^>]+>/g, ' ')].join(' '));
+      return terms.every(t => hay.includes(t));
+    });
+  }, [newsData, query, outletFilter, writerFilter]); // eslint-disable-line react-hooks/exhaustive-deps
   const rumorItems = (rumorsData?.items || []).sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
   return (
@@ -306,9 +340,78 @@ export default function News() {
                     </Link>
                   ))}
               </div>
+              <div className={styles.newsToolbar}>
+                <div className={styles.viewToggle} role="group" aria-label="News view">
+                  <button
+                    type="button"
+                    className={`${styles.viewToggleBtn} ${viewMode === 'cards' ? styles.viewToggleActive : ''}`}
+                    onClick={() => changeView('cards')}
+                    aria-pressed={viewMode === 'cards'}
+                  >
+                    <span className="material-symbols-outlined">grid_view</span> Cards
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.viewToggleBtn} ${viewMode === 'list' ? styles.viewToggleActive : ''}`}
+                    onClick={() => changeView('list')}
+                    aria-pressed={viewMode === 'list'}
+                  >
+                    <span className="material-symbols-outlined">view_list</span> List
+                  </button>
+                </div>
+                <div className={styles.searchBox}>
+                  <span className="material-symbols-outlined">search</span>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search channel, title, subtitle, writer, text..."
+                    aria-label="Search news"
+                  />
+                </div>
+                <select className={styles.filterSelect} value={outletFilter} onChange={(e) => setOutletFilter(e.target.value)} aria-label="Filter by channel">
+                  <option value="">All channels</option>
+                  {outletOptions.map(k => <option key={k} value={k}>{NEWS_OUTLETS[k].name}</option>)}
+                </select>
+                <select className={styles.filterSelect} value={writerFilter} onChange={(e) => setWriterFilter(e.target.value)} aria-label="Filter by writer">
+                  <option value="">All writers</option>
+                  {writerOptions.map(w => <option key={w} value={w}>{w}</option>)}
+                </select>
+                {filtersActive && (
+                  <button
+                    type="button"
+                    className={styles.clearFilters}
+                    onClick={() => { setQuery(''); setOutletFilter(''); setWriterFilter(''); }}
+                  >
+                    Clear
+                  </button>
+                )}
+                <span className={styles.resultCount}>{newsItems.length} of {items.length}</span>
+              </div>
+
+              {viewMode === 'list' ? (
+                <div className={styles.newsList} role="list">
+                  <div className={styles.newsListHead} aria-hidden="true">
+                    <span>Channel</span><span>Title</span><span>Subtitle</span><span>Writer</span><span>Date</span>
+                  </div>
+                  {newsItems.map(item => {
+                    const theme = outletOf(item);
+                    return (
+                      <Link key={item.id} to={`/news/${item.id}`} className={styles.newsRow} style={{ '--theme-color': theme.color }} role="listitem">
+                        <span className={styles.rowChannel}><i />{theme.name}</span>
+                        <span className={styles.rowTitle}>{item.title}</span>
+                        <span className={styles.rowSubtitle}>{item.subtitle}</span>
+                        <span className={styles.rowWriter}>{writerOf(item)}</span>
+                        <span className={styles.rowDate}>{formatAthensDate(item.created_at)}</span>
+                      </Link>
+                    );
+                  })}
+                  {newsItems.length === 0 && <p className={styles.emptyText}>{filtersActive ? 'No articles match your search.' : 'No news published yet.'}</p>}
+                </div>
+              ) : (
               <div className={styles.masonry}>
                 {newsItems.map(item => {
-                  const theme = NEWS_OUTLETS[item.theme] || NEWS_OUTLETS['ERT'];
+                  const theme = outletOf(item);
                   const mediaUrl = apiJoin(item.media_url);
                   return (
                     <Link key={item.id} to={`/news/${item.id}`} className={styles.masonryItem} style={{ display: 'block', textDecoration: 'none', color: 'inherit' }}>
@@ -387,8 +490,9 @@ export default function News() {
                     </Link>
                   );
                 })}
-                {newsItems.length === 0 && <p className={styles.emptyText}>No news published yet.</p>}
+                {newsItems.length === 0 && <p className={styles.emptyText}>{filtersActive ? 'No articles match your search.' : 'No news published yet.'}</p>}
               </div>
+              )}
             </div>
           )}
 
