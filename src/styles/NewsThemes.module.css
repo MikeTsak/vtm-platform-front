@@ -522,6 +522,87 @@
 }
 
 /* =========================================
+   9. LUBEN (Dark, magenta-to-red gradient, meme-site energy)
+   ========================================= */
+.lubenWrapper {
+  background-color: #0d0d0f;
+  color: #f2f2f5;
+  font-family: 'Montserrat', sans-serif;
+}
+.lubenHeader {
+  background-color: #000;
+  border-bottom: 4px solid transparent;
+  border-image: linear-gradient(90deg, #b32089, #e72429) 1;
+  padding: 0.9rem 2rem;
+  display: flex;
+  align-items: center;
+  gap: 2.5rem;
+}
+.lubenLogo {
+  height: 44px;
+  width: auto;
+}
+.lubenNav {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+.lubenNav a,
+.lubenNav button {
+  background: none;
+  border: none;
+  border-radius: 999px;
+  color: #f2f2f5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 6px 14px;
+  text-decoration: none;
+  transition: background 0.2s ease;
+}
+.lubenNav a:hover,
+.lubenNav button:hover,
+.lubenNavActive {
+  background: linear-gradient(90deg, #b32089, #e72429) !important;
+}
+.lubenArticle {
+  background-color: #16171a;
+  border: 1px solid #25262b;
+  border-top: 4px solid #e90f76;
+  border-radius: 8px;
+}
+.lubenTitle {
+  font-weight: 900;
+  font-size: 2.6rem;
+  line-height: 1.15;
+  color: #fff;
+}
+.lubenSubtitle {
+  margin: 1.2rem 0;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.35;
+  color: #f34aa2;
+  border-left: 4px solid #e90f76;
+  padding-left: 1rem;
+}
+.lubenMeta {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  margin: 1rem 0 1.5rem;
+  color: #9a9a9a;
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.lubenMeta span:first-child {
+  color: #00b2ff;
+}
+
+/* =========================================
    MOBILE RESPONSIVENESS FOR ALL THEMES
    ========================================= */
 @media (max-width: 768px) {
@@ -619,7 +700,8 @@
   .gossipTitle, 
   .skaiTitle, 
   .openTitle,
-  .alterTitle {
+  .alterTitle,
+  .lubenTitle {
     font-size: 1.8rem !important;
     line-height: 1.2 !important;
     word-break: break-word !important;
@@ -633,7 +715,8 @@
   .gossipMeta, 
   .skaiMeta, 
   .openMeta,
-  .alterMeta {
+  .alterMeta,
+  .lubenMeta {
     font-size: 0.8rem !important;
     flex-direction: column !important;
     align-items: center !important;

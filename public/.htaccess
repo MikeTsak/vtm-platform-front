@@ -93,6 +93,11 @@ RewriteRule . - [R=404,L]
 # Directly serve standalone cache purger if /cache or /Cache is requested
 RewriteRule ^(cache|Cache)/?$ /cache.html [L]
 
+# Send social/link-preview crawlers on public article/decree URLs to the API's
+# Open Graph endpoint so Discord/Twitter/WhatsApp render per-article embeds.
+RewriteCond %{HTTP_USER_AGENT} (Discordbot|Twitterbot|facebookexternalhit|Facebot|WhatsApp|TelegramBot|Slackbot|LinkedInBot|Applebot|redditbot|Embedly) [NC]
+RewriteRule ^(news|court/announcements)/([0-9]+)/?$ https://api.attlarp.gr/api/news/og/$2 [R=302,L]
+
 # Otherwise, hand everything else to React (Client Side Routing)
 RewriteRule . /index.html [L]
 

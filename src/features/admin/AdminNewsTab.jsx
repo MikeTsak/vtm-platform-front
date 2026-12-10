@@ -9,7 +9,7 @@ import { formatEuDate, formatAthensDateTime } from '../../utils/dateFormatter';
 const OUTLETS = [
   ['Neutral', 'Neutral'], ['ERT', 'ERT News'], ['SKAI', 'SKAI.gr'], ['ALPHA', 'Alpha News'],
   ['MEGA', 'Mega Gegonota'], ['KATHIMERINI', 'Kathimerini'], ['GOSSIP', 'Gossip-tv'],
-  ['OPENTV', 'Open TV'], ['ALTER', 'Alter Channel'],
+  ['OPENTV', 'Open TV'], ['ALTER', 'Alter Channel'], ['LUBEN', 'Luben'],
 ];
 
 const stat = (label, value) => (

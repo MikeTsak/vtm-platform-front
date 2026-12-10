@@ -22,6 +22,7 @@ const OUTLET_NAV = {
   SKAI:        ['ΕΛΛΑΔΑ', 'ΚΟΣΜΟΣ', 'ΠΟΛΙΤΙΚΗ', 'ΟΙΚΟΝΟΜΙΑ', 'ΑΘΛΗΤΙΚΑ'],
   OPENTV:      ['NEWS', 'ΕΛΛΑΔΑ', 'ΚΟΣΜΟΣ', 'ΠΟΛΙΤΙΚΗ'],
   ALTER:       ['ΡΟΗ ΕΙΔΗΣΕΩΝ', 'ΠΟΛΙΤΙΚΗ', 'ΕΡΕΥΝΑ', 'ΚΟΙΝΩΝΙΑ', 'ΑΠΟΚΑΛΥΨΕΙΣ', 'ΚΟΣΜΟΣ'],
+  LUBEN:       ['Videos', 'Nerdcult', 'Abaluben', 'Hot', 'Memes', 'Stories'],
 };
 
 function ArticleCard({ item, theme }) {
@@ -321,6 +322,31 @@ function AlterHeader({ theme, navItems, themeKey, activeCategory, onSelectCatego
   );
 }
 
+function LubenHeader({ theme, navItems, themeKey, activeCategory, onSelectCategory }) {
+  return (
+    <header className={themeStyles.lubenHeader}>
+      <Link to={`/news/outlet/${themeKey.toLowerCase()}`} onClick={() => onSelectCategory('')} style={{ display: 'flex', alignItems: 'center' }}>
+        <img src={theme.logo} alt={theme.name} className={themeStyles.lubenLogo} />
+      </Link>
+      <nav className={themeStyles.lubenNav}>
+        {navItems.map(label => {
+          const isActive = activeCategory && activeCategory.toUpperCase() === label.toUpperCase();
+          return (
+            <button
+              key={label}
+              type="button"
+              onClick={() => onSelectCategory(isActive ? '' : label)}
+              className={isActive ? themeStyles.lubenNavActive : undefined}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </nav>
+    </header>
+  );
+}
+
 function OutletHeader({ themeKey, theme, navItems, activeCategory, onSelectCategory }) {
   const props = { theme, navItems, themeKey, activeCategory, onSelectCategory };
   switch (themeKey) {
@@ -332,6 +358,7 @@ function OutletHeader({ themeKey, theme, navItems, activeCategory, onSelectCateg
     case 'SKAI':        return <SkaiHeader {...props} />;
     case 'OPENTV':      return <OpenHeader {...props} />;
     case 'ALTER':       return <AlterHeader {...props} />;
+    case 'LUBEN':       return <LubenHeader {...props} />;
     default: return null;
   }
 }
@@ -345,6 +372,7 @@ const WRAPPER_CLASS = {
   SKAI:        themeStyles.skaiWrapper,
   OPENTV:      themeStyles.openWrapper,
   ALTER:       themeStyles.alterWrapper,
+  LUBEN:       themeStyles.lubenWrapper,
 };
 
 export default function OutletView() {

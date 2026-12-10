@@ -26,6 +26,7 @@ import { useCommsDrafts, useDraftSummary } from '../comms/drafts/useCommsDrafts'
 import DraftsDrawer, { DraftBadge, flyDraft } from '../comms/drafts/DraftsDrawer';
 
 /* --- Clan assets & colors --- */
+const uploadedChatFiles = new WeakMap(); // File -> uploaded attachment id, so retrying a failed send avoids re-uploading
 const NAME_OVERRIDES = { 'The Ministry': 'Ministry', 'Banu Haqim': 'Banu_Haqim', 'Thin-blood': 'Thinblood' };
 const getApiOrigin = () => {
   try {
@@ -486,6 +487,10 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
   const isCharActive = isAdmin || (myChar && myChar.sheet && myChar.sheet.is_active === true);
 
   const [selectedContact, setSelectedContact] = useState(null);
+  const selectedContactRef = useRef(selectedContact);
+  selectedContactRef.current = selectedContact;
+  const mountedRef = useRef(true);
+  useEffect(() => () => { mountedRef.current = false; }, []);
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -581,11 +586,18 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
   const pollRef = useRef(null);
 
   const [drafts, setDrafts] = useState({});
-  const sendingRef = useRef(false);
-  // Idempotency key for the draft being sent. It's kept when a send fails, so
-  // re-sending the same text reuses it: if the first request actually reached
-  // the server, the server replays that message instead of storing it again.
-  const sendKeyRef = useRef(null);
+  const sendingThreadsRef = useRef(new Set());
+  const [sendingThreads, setSendingThreads] = useState(() => new Set());
+  const setThreadSending = (key, active) => {
+    if (active) sendingThreadsRef.current.add(key);
+    else sendingThreadsRef.current.delete(key);
+    setSendingThreads(new Set(sendingThreadsRef.current));
+  };
+  // Per-thread idempotency key for the draft being sent. Kept when a send
+  // fails, so re-sending the same text reuses it: if the first request
+  // actually reached the server, the server replays that message instead of
+  // storing it again.
+  const sendKeysRef = useRef(new Map());
   const [isUploading, setIsUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const loadSeqRef = useRef(0);
@@ -624,7 +636,8 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
       setNewGroupIcon(token);
       return;
     }
-    if (managingGroup && selectedContact?.type === 'group') {
+    const targetGroup = selectedContact;
+    if (managingGroup && targetGroup?.type === 'group') {
       const ok = await askConfirm({
         title: 'Change Group Picture',
         message: 'Set this as the group picture? Everyone in the group will see the change.',
@@ -634,9 +647,9 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
       if (!ok) return;
       setSavingGroupIcon(true);
       try {
-        await api.put(`/chat/groups/${selectedContact.id}/icon`, { icon: token });
-        setGroups(prev => prev.map(g => g.id === selectedContact.id ? { ...g, icon: token } : g));
-        setSelectedContact(prev => (prev && prev.id === selectedContact.id) ? { ...prev, icon: token } : prev);
+        await api.put(`/chat/groups/${targetGroup.id}/icon`, { icon: token });
+        setGroups(prev => prev.map(g => g.id === targetGroup.id ? { ...g, icon: token } : g));
+        setSelectedContact(prev => (prev?.type === 'group' && prev.id === targetGroup.id) ? { ...prev, icon: token } : prev);
       } catch (e) {
         toast.error('Failed to update group picture.');
       } finally {
@@ -673,37 +686,43 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
   // `refresh` reloads the member list after an add/kick without resetting
   // the panel (rename draft, open "Add Members" list) the player is using.
   const openManageGroup = async (refresh = false) => {
+    const targetGroup = selectedContact;
+    if (targetGroup?.type !== 'group') return;
     if (refresh !== true) {
       setManagingGroup(true);
-      setRenameValue(selectedContact?.name || '');
+      setRenameValue(targetGroup.name || '');
       setAddMembersOpen(false);
       setCurrentGroupMembers([]);
     }
     setGroupMembersLoading(true);
     try {
-      const { data } = await api.get(`/chat/groups/${selectedContact.id}/members`);
-      setCurrentGroupMembers(data.members || []);
+      const { data } = await api.get(`/chat/groups/${targetGroup.id}/members`);
+      if (selectedContactRef.current?.type === 'group' && selectedContactRef.current?.id === targetGroup.id) {
+        setCurrentGroupMembers(data.members || []);
+      }
     } catch (e) {
       console.error(e);
     } finally {
-      setGroupMembersLoading(false);
+      if (mountedRef.current) setGroupMembersLoading(false);
     }
   };
 
   const handleRenameGroup = async () => {
+    const targetGroup = selectedContact;
+    if (targetGroup?.type !== 'group') return;
     const newName = renameValue.trim();
-    if (!newName || newName === selectedContact?.name) return;
+    if (!newName || newName === targetGroup.name) return;
     const ok = await askConfirm({
       title: 'Rename Group',
-      message: `Change the group name from "${selectedContact?.name}" to "${newName}"?`,
+      message: `Change the group name from "${targetGroup.name}" to "${newName}"?`,
       confirmLabel: 'Rename',
     });
     if (!ok) return;
     setSavingGroupName(true);
     try {
-      await api.put(`/chat/groups/${selectedContact.id}/name`, { name: newName });
-      setGroups(prev => prev.map(g => g.id === selectedContact.id ? { ...g, name: newName } : g));
-      setSelectedContact(prev => (prev && prev.id === selectedContact.id) ? { ...prev, name: newName } : prev);
+      await api.put(`/chat/groups/${targetGroup.id}/name`, { name: newName });
+      setGroups(prev => prev.map(g => g.id === targetGroup.id ? { ...g, name: newName } : g));
+      setSelectedContact(prev => (prev?.type === 'group' && prev.id === targetGroup.id) ? { ...prev, name: newName } : prev);
     } catch (e) {
       toast.error('Failed to rename group');
     } finally {
@@ -712,6 +731,8 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
   };
 
   const handleAddMemberToGroup = async (userId, name) => {
+    const targetGroup = selectedContact;
+    if (targetGroup?.type !== 'group') return;
     const ok = await askConfirm({
       title: 'Add Member',
       message: `Add ${name} to the group chat? They will be able to read the full message history.`,
@@ -719,12 +740,14 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
     });
     if (!ok) return;
     try {
-      await api.post(`/chat/groups/${selectedContact.id}/members`, { members: [userId] });
+      await api.post(`/chat/groups/${targetGroup.id}/members`, { members: [userId] });
       openManageGroup(true);
     } catch (e) { toast.error('Failed to add member'); }
   };
 
   const handleRemoveMemberFromGroup = async (userId, name) => {
+    const targetGroup = selectedContact;
+    if (targetGroup?.type !== 'group') return;
     const ok = await askConfirm({
       title: 'Remove Member',
       message: `Remove ${name} from the group chat?`,
@@ -733,12 +756,14 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
     });
     if (!ok) return;
     try {
-      await api.delete(`/chat/groups/${selectedContact.id}/members/${userId}`);
+      await api.delete(`/chat/groups/${targetGroup.id}/members/${userId}`);
       openManageGroup(true);
     } catch (e) { toast.error('Failed to remove member'); }
   };
 
   const handleDeleteGroup = async () => {
+    const targetGroup = selectedContact;
+    if (targetGroup?.type !== 'group') return;
     const ok = await askConfirm({
       title: 'Delete Group',
       message: 'Delete this group? This erases all message history for everyone and cannot be undone.',
@@ -747,29 +772,37 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
     });
     if (!ok) return;
     try {
-      await api.delete(`/chat/groups/${selectedContact.id}`);
+      await api.delete(`/chat/groups/${targetGroup.id}`);
       setManagingGroup(false);
-      closeChat();
+      if (selectedContactRef.current?.type === 'group' && selectedContactRef.current?.id === targetGroup.id) {
+        closeChat();
+      }
       fetchContacts();
     } catch (e) { toast.error('Failed to delete group'); }
   };
 
   const handleLeaveGroup = async () => {
+    const targetGroup = selectedContact;
+    if (targetGroup?.type !== 'group') return;
     const ok = await askConfirm({
       title: 'Leave Group',
-      message: `Leave "${selectedContact?.name}"? You'll need someone in the group to add you back.`,
+      message: `Leave "${targetGroup.name}"? You'll need someone in the group to add you back.`,
       confirmLabel: 'Leave',
       danger: true,
     });
     if (!ok) return;
     try {
-      await api.delete(`/chat/groups/${selectedContact.id}/members/${currentUser.id}`);
-      closeChat();
+      await api.delete(`/chat/groups/${targetGroup.id}/members/${currentUser.id}`);
+      if (selectedContactRef.current?.type === 'group' && selectedContactRef.current?.id === targetGroup.id) {
+        closeChat();
+      }
       fetchContacts();
     } catch (e) { toast.error('Failed to leave group'); }
   };
 
   const handleDeleteMessage = async (msgId) => {
+    const targetThreadKey = threadKey;
+    const targetTable = reactionTable;
     const ok = await askConfirm({
       title: 'Delete Message',
       message: 'Delete this message? It cannot be undone.',
@@ -778,19 +811,27 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
     });
     if (!ok) return;
     try {
-      await api.delete(`/chat/messages/${msgId}`, { params: { table: reactionTable } });
-      setMessages(prev => prev.filter(m => m.id !== msgId));
+      await api.delete(`/chat/messages/${msgId}`, { params: { table: targetTable } });
+      if (threadKeyRef.current === targetThreadKey) {
+        setMessages(prev => prev.filter(m => m.id !== msgId));
+      }
     } catch (e) {
       toast.error("Failed to delete message. It may be too old or you lack permission.");
     }
   };
 
   const submitEditMessage = async () => {
-    if (!editBody.trim()) return;
+    const body = editBody;
+    const msgId = editingMsgId;
+    const targetThreadKey = threadKey;
+    const targetTable = reactionTable;
+    if (!body.trim()) return;
     try {
-      await api.put(`/chat/messages/${editingMsgId}`, { body: editBody, table: reactionTable });
-      setMessages(prev => prev.map(m => m.id === editingMsgId ? { ...m, body: editBody, edited: true } : m));
-      setEditingMsgId(null);
+      await api.put(`/chat/messages/${msgId}`, { body, table: targetTable });
+      if (threadKeyRef.current === targetThreadKey) {
+        setMessages(prev => prev.map(m => m.id === msgId ? { ...m, body, edited: true } : m));
+        setEditingMsgId(null);
+      }
     } catch (e) {
       toast.error(formatApiError(e, "Failed to edit message. It may be too old or you lack permission."));
     }
@@ -975,16 +1016,16 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
     if (selectedContact.type === 'group') return `g-${selectedContact.id}`;
     return isAdmin ? `n-${selectedContact.id}-p-${selectedPlayerId || 'none'}` : `n-${selectedContact.id}`;
   }, [selectedContact, selectedPlayerId, isAdmin]);
+  const threadKeyRef = useRef(threadKey);
+  threadKeyRef.current = threadKey;
 
   const prevThreadKeyRef = useRef(threadKey);
   useEffect(() => {
     if (prevThreadKeyRef.current !== threadKey) {
-      setDrafts(prev => ({ ...prev, [prevThreadKeyRef.current]: newMessage }));
-      setNewMessage((prevDrafts => (prevDrafts[threadKey] || ''))(drafts));
       prevThreadKeyRef.current = threadKey;
       if (!isMobile && textareaRef.current) textareaRef.current.focus();
     }
-  }, [threadKey, drafts, newMessage, isMobile]);
+  }, [threadKey, isMobile]);
 
   const lastTsRef = useRef(0);
   const initialSyncRef = useRef(true);
@@ -1014,6 +1055,8 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
     setSearchResults(null);
     setMediaList({ items: [], hasMore: false, loaded: false });
     setPanelPicker(null);
+    setIsUploading(false);
+    setUploadProgress(0);
     setMessages([]);
     setNpcConvos([]);
     setReplyTo(null);
@@ -1348,17 +1391,23 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
   }, [reactionPickerFor, fullReactionPickerFor]);
 
   const toggleReaction = useCallback(async (msgId, emoji) => {
-    if (!reactionTable || String(msgId).startsWith('temp_')) return; // can't react to a message that hasn't finished sending yet
+    const targetTable = reactionTable;
+    const targetThreadKey = threadKey;
+    if (!targetTable || String(msgId).startsWith('temp_')) return; // can't react to a message that hasn't finished sending yet
     try {
-      const { data } = await api.post(`/chat/messages/${msgId}/reactions`, { table: reactionTable, emoji });
-      setReactionsByMsgId(prev => ({ ...prev, [msgId]: data.reactions || [] }));
+      const { data } = await api.post(`/chat/messages/${msgId}/reactions`, { table: targetTable, emoji });
+      if (threadKeyRef.current === targetThreadKey) {
+        setReactionsByMsgId(prev => ({ ...prev, [msgId]: data.reactions || [] }));
+      }
     } catch (e) {
       // Reactions are a nice-to-have on top of chat: fail silently rather
       // than surfacing an error banner for something this minor.
     }
-    setReactionPickerFor(null);
-    setFullReactionPickerFor(null);
-  }, [reactionTable]);
+    if (threadKeyRef.current === targetThreadKey) {
+      setReactionPickerFor(null);
+      setFullReactionPickerFor(null);
+    }
+  }, [reactionTable, threadKey]);
 
   const handlePillPointerDown = useCallback((item, emoji) => {
     pillHoldFiredRef.current = false;
@@ -1701,19 +1750,37 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
     const body = (fromComposer ? newMessage : text).trim();
     const file = fromComposer ? attachment : null;
 
-    if ((!body && !file) || !selectedContact) return false;
-    if (isAdmin && selectedContact.type === 'npc' && !selectedPlayerId) return false;
-    if (sendingRef.current) return false;
+    const targetContact = selectedContact;
+    const targetPlayerId = selectedPlayerId;
+    const targetThreadKey = threadKey;
 
-    sendingRef.current = true;
-    let attachmentId = null;
+    if ((!body && !file) || !targetContact) return false;
+    if (isAdmin && targetContact.type === 'npc' && !targetPlayerId) return false;
+    if (sendingThreadsRef.current.has(targetThreadKey)) return false;
+
+    const isSameThread = () => mountedRef.current && threadKeyRef.current === targetThreadKey;
+
+    setThreadSending(targetThreadKey, true);
+    let attachmentId = file ? (uploadedChatFiles.get(file) || null) : null;
     const quoted = withReply ? replyTo : null;
-    const sig = [threadKey, body, file?.name, file?.size, quoted?.id, queue, emojiSize].join('|');
-    if (sendKeyRef.current?.sig !== sig) sendKeyRef.current = { sig, key: crypto.randomUUID() };
-    const idem = { headers: { 'Idempotency-Key': sendKeyRef.current.key } };
+    const sig = [targetThreadKey, body, file?.name, file?.size, quoted?.id, queue, emojiSize].join('|');
+    const existingKey = sendKeysRef.current.get(targetThreadKey);
+    if (existingKey?.sig !== sig) sendKeysRef.current.set(targetThreadKey, { sig, key: crypto.randomUUID() });
+    const idem = { headers: { 'Idempotency-Key': sendKeysRef.current.get(targetThreadKey).key } };
+
+    // Clear text-only composer immediately so switching chats right after Send
+    // never leaves the just-sent text sitting as a draft for the next switch.
+    const optimisticCleared = fromComposer && !file;
+    if (optimisticCleared) {
+      setNewMessage('');
+      setShowEmojiPicker(false);
+      if (quoted) setReplyTo(null);
+      setDrafts(prev => ({ ...prev, [targetThreadKey]: '' }));
+      if (textareaRef.current) textareaRef.current.style.height = 'auto';
+    }
 
     try {
-      if (file) {
+      if (file && !attachmentId) {
         setIsUploading(true);
         setUploadProgress(0);
         const formData = new FormData();
@@ -1722,16 +1789,16 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
         try {
           const res = await api.post('/chat/upload', formData, {
             onUploadProgress: (e) => {
+              if (!isSameThread() || !e.total) return;
               const p = Math.round((e.loaded * 100) / e.total);
               setUploadProgress(p);
             }
           });
           attachmentId = res.data.id;
+          if (attachmentId) uploadedChatFiles.set(file, attachmentId);
         } catch (err) {
           console.error('Upload error:', err?.response?.data || err);
           toast.error(formatApiError(err, 'Failed to upload file. Check file size and type.'));
-          sendingRef.current = false;
-          setIsUploading(false);
           return false;
         }
       }
@@ -1739,8 +1806,8 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
       const payload = { body, attachment_id: attachmentId, reply_to_id: quoted?.id || null, emoji_size: emojiSize };
       let newMsg = null;
 
-      if (selectedContact.type === 'group') {
-        const { data } = await api.post(`/chat/groups/${selectedContact.id}/messages`, payload, idem);
+      if (targetContact.type === 'group') {
+        const { data } = await api.post(`/chat/groups/${targetContact.id}/messages`, payload, idem);
         if (data && data.message) {
           newMsg = { ...data.message, sender_id: currentUser.id, sender_name: 'Me' };
         } else {
@@ -1753,10 +1820,10 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
             attachment_id: attachmentId
           };
         }
-        setGroups(prev => sortContacts(prev.map(g => g.id === selectedContact.id ? { ...g, last_message_at: Date.now(), unread_count: 0 } : g)));
+        setGroups(prev => sortContacts(prev.map(g => g.id === targetContact.id ? { ...g, last_message_at: Date.now(), unread_count: 0 } : g)));
       }
-      else if (selectedContact.type === 'user') {
-        const { data } = await api.post('/chat/messages', { recipient_id: selectedContact.id, ...payload }, idem);
+      else if (targetContact.type === 'user') {
+        const { data } = await api.post('/chat/messages', { recipient_id: targetContact.id, ...payload }, idem);
         if (data && data.message) {
           newMsg = data.message;
         } else {
@@ -1771,16 +1838,16 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
 
         setUsers(prev => {
           const updated = prev.map(u =>
-            u.id === selectedContact.id ? { ...u, last_message_at: Date.now(), unread_count: 0 } : u
+            u.id === targetContact.id ? { ...u, last_message_at: Date.now(), unread_count: 0 } : u
           );
           return sortContacts(updated);
         });
 
-        api.post('/chat/read', { sender_id: selectedContact.id }).catch(() => { });
+        api.post('/chat/read', { sender_id: targetContact.id }).catch(() => { });
       }
       else {
         if (isAdmin) {
-          const { data } = await api.post('/admin/chat/npc/messages', { npc_id: selectedContact.id, user_id: selectedPlayerId, queue, ...payload }, idem);
+          const { data } = await api.post('/admin/chat/npc/messages', { npc_id: targetContact.id, user_id: targetPlayerId, queue, ...payload }, idem);
           if (data && data.message) {
             newMsg = {
               id: data.message.id,
@@ -1805,7 +1872,7 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
           }
           setPendingRefreshTick(t => t + 1);
         } else {
-          const { data } = await api.post('/chat/npc/messages', { npc_id: selectedContact.id, ...payload }, idem);
+          const { data } = await api.post('/chat/npc/messages', { npc_id: targetContact.id, ...payload }, idem);
           if (data && data.message) {
             newMsg = {
               id: data.message.id,
@@ -1829,46 +1896,78 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
 
           setNpcs(prev => {
             const updated = prev.map(n =>
-              n.id === selectedContact.id ? { ...n, last_message_at: Date.now() } : n
+              n.id === targetContact.id ? { ...n, last_message_at: Date.now() } : n
             );
             return sortContacts(updated);
           });
         }
       }
 
-      if (newMsg) {
-        // Show the quote right away; the next history poll replaces this
-        // with the server's own copy of the reply preview.
-        if (quoted) newMsg = { ...newMsg, reply: quoted };
-        // A poll or socket refresh that ran while this POST was in flight may
-        // already have added the server's copy; appending again showed it twice.
-        setMessages(prev => prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
-        const msgTime = new Date(newMsg.created_at).getTime();
-        if (msgTime > lastTsRef.current) {
-          lastTsRef.current = msgTime;
-        }
-      }
+      sendKeysRef.current.delete(targetThreadKey);
+      setDrafts(prev => ({ ...prev, [targetThreadKey]: '' }));
 
-      sendKeyRef.current = null;
-      if (quoted) setReplyTo(null);
-      if (fromComposer) {
-        setNewMessage('');
-        setShowEmojiPicker(false);
-        clearAttachment();
-        setDrafts(prev => ({ ...prev, [threadKey]: '' }));
-        if (textareaRef.current) textareaRef.current.style.height = 'auto';
-        userScrollingRef.current = false;
-        scrollToBottom(true);
+      if (isSameThread()) {
+        if (newMsg) {
+          // Show the quote right away; the next history poll replaces this
+          // with the server's own copy of the reply preview.
+          if (quoted) newMsg = { ...newMsg, reply: quoted };
+          // A poll or socket refresh that ran while this POST was in flight may
+          // already have added the server's copy; appending again showed it twice.
+          setMessages(prev => prev.some(m => m.id === newMsg.id) ? prev : [...prev, newMsg]);
+          const msgTime = new Date(newMsg.created_at).getTime();
+          if (msgTime > lastTsRef.current) {
+            lastTsRef.current = msgTime;
+          }
+        }
+
+        if (!optimisticCleared) {
+          if (quoted) setReplyTo(null);
+          if (fromComposer) {
+            setNewMessage('');
+            setShowEmojiPicker(false);
+            clearAttachment();
+            if (textareaRef.current) textareaRef.current.style.height = 'auto';
+          }
+        }
+        if (fromComposer) {
+          userScrollingRef.current = false;
+          scrollToBottom(true);
+        }
+      } else {
+        toast.success(`Sent to ${contactName(targetContact)}`);
       }
       return true;
 
     } catch (err) {
-      setError(err?.response?.status === 401 ? 'Your session expired. Please log in again.' : 'Failed to send message.');
+      const status = err?.response?.status;
+      if (status && status < 500 && !err.response?.headers?.['x-idempotent-pending']) {
+        sendKeysRef.current.delete(targetThreadKey);
+      }
+      if (optimisticCleared && body && mountedRef.current) {
+        if (isSameThread()) {
+          setNewMessage(prev => prev || body);
+          if (quoted) setReplyTo(prev => prev || quoted);
+        } else {
+          setDrafts(prev => (prev[targetThreadKey] ? prev : { ...prev, [targetThreadKey]: body }));
+        }
+      }
+      const errMsg = status === 401
+        ? 'Your session expired. Please log in again.'
+        : formatApiError(err, 'Failed to send message.');
+      if (isSameThread()) {
+        setError(errMsg);
+      } else {
+        toast.error(`Failed to send to ${contactName(targetContact)}: ${errMsg}`);
+      }
       return false;
     } finally {
-      sendingRef.current = false;
-      setIsUploading(false);
-      if (!isMobile) setTimeout(() => textareaRef.current?.focus(), 10);
+      if (mountedRef.current) {
+        setThreadSending(targetThreadKey, false);
+        if (isSameThread()) {
+          setIsUploading(false);
+          if (!isMobile) setTimeout(() => textareaRef.current?.focus(), 10);
+        }
+      }
     }
   };
 
@@ -1917,8 +2016,9 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
   };
 
   const sendDraft = async (draft) => {
+    const targetThreadKey = threadKey;
     const ok = await doSend({ text: draft.body, withReply: false });
-    if (ok) {
+    if (ok && mountedRef.current && threadKeyRef.current === targetThreadKey) {
       userScrollingRef.current = false;
       scrollToBottom(true);
     }
@@ -2015,6 +2115,13 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
     setSendHold(phase);
   };
   useEffect(() => () => clearTimeout(sendHoldTimerRef.current), []);
+  useEffect(() => {
+    clearHoldTimers();
+    holdStartRef.current = null;
+    setEmojiHold('idle');
+    clearTimeout(sendHoldTimerRef.current);
+    setSendHoldPhase('idle');
+  }, [threadKey]);
   const startSendHold = (e) => {
     if (e.button > 0) return;
     clearTimeout(sendHoldTimerRef.current);
@@ -2446,9 +2553,12 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
       ? (selectedPlayerId ? { kind: 'npc', id: selectedContact.id, user_id: selectedPlayerId } : null)
       : { kind: selectedContact.type, id: selectedContact.id };
   const convParamsKey = convParams ? JSON.stringify(convParams) : '';
+  const convParamsKeyRef = useRef(convParamsKey);
+  convParamsKeyRef.current = convParamsKey;
 
   const saveConvSettings = async (patch) => {
     if (!convParams) return;
+    const askedKey = convParamsKey;
     const prev = convSettings;
     setConvSettings(cur => ({ ...cur, ...patch }));
     setPanelPicker(null);
@@ -2457,34 +2567,43 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
       setSocketRefreshTick(t => t + 1);
     } catch (e) {
       setConvSettings(prev);
+      if (convParamsKeyRef.current === askedKey) setConvSettings(prev);
       toast.error(formatApiError(e, 'Could not save the change.'));
     }
   };
 
   const loadMedia = async (more = false) => {
     if (!convParams) return;
+    const askedKey = convParamsKey;
     const before = more ? mediaList.items[mediaList.items.length - 1]?.id : undefined;
     try {
       const { data } = await api.get('/chat/media-list', { params: { ...convParams, before } });
+      if (convParamsKeyRef.current !== askedKey) return;
       setMediaList(cur => ({ items: more ? [...cur.items, ...data.media] : data.media, hasMore: data.has_more, loaded: true }));
     } catch (e) {
       setMediaList(cur => ({ ...cur, loaded: true }));
+      if (convParamsKeyRef.current === askedKey) setMediaList(cur => ({ ...cur, loaded: true }));
     }
   };
 
   const loadPinnedMessages = useCallback(async () => {
     if (!convParams) return;
+    const askedKey = convParamsKey;
     setPinnedList(cur => ({ ...cur, loading: true }));
     try {
       const { data } = await api.get('/chat/pinned', { params: convParams });
+      if (convParamsKeyRef.current !== askedKey) return;
       setPinnedList({ items: data.messages || [], loaded: true, loading: false });
     } catch (e) {
       setPinnedList(cur => ({ ...cur, loaded: true, loading: false }));
+      if (convParamsKeyRef.current === askedKey) setPinnedList(cur => ({ ...cur, loaded: true, loading: false }));
     }
   }, [convParamsKey]);
 
   const togglePinMessage = async (item) => {
-    if (!reactionTable || String(item.id).startsWith('temp_')) return;
+    const targetThreadKey = threadKey;
+    const targetTable = reactionTable;
+    if (!targetTable || String(item.id).startsWith('temp_')) return;
     const nextPinned = !item.is_pinned;
     setMessages(prev => prev.map(m => m.id === item.id ? { ...m, is_pinned: nextPinned } : m));
     setPinnedList(cur => {
@@ -2503,11 +2622,13 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
     });
 
     try {
-      await api.post(`/chat/messages/${item.id}/pin`, { table: reactionTable, is_pinned: nextPinned });
+      await api.post(`/chat/messages/${item.id}/pin`, { table: targetTable, is_pinned: nextPinned });
       toast.success(nextPinned ? 'Message pinned' : 'Message unpinned');
     } catch (err) {
-      setMessages(prev => prev.map(m => m.id === item.id ? { ...m, is_pinned: !nextPinned } : m));
-      loadPinnedMessages();
+      if (threadKeyRef.current === targetThreadKey) {
+        setMessages(prev => prev.map(m => m.id === item.id ? { ...m, is_pinned: !nextPinned } : m));
+        loadPinnedMessages();
+      }
       toast.error(formatApiError(err, 'Failed to update pin'));
     }
   };
@@ -2667,7 +2788,11 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
 
   useEffect(() => {
     if (!chatParam) {
-      if (selectedContact) setSelectedContact(null);
+      if (selectedContact) {
+        setDrafts(prev => ({ ...prev, [threadKey]: newMessage }));
+        setSelectedContact(null);
+        setNewMessage('');
+      }
       return;
     }
     if (contactKey(selectedContact) === chatParam) return;
@@ -2714,16 +2839,23 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
     e.currentTarget.querySelector('input')?.blur();
     const q = searchQ.trim();
     if (q.length < 2 || !convParams) return;
+    const askedKey = convParamsKey;
     setSearching(true);
     try {
       const { data } = await api.get('/chat/search', { params: { ...convParams, q } });
+      if (convParamsKeyRef.current !== askedKey) return;
       setSearchResults(data.results || []);
     } catch {
+      if (convParamsKeyRef.current !== askedKey) return;
       setSearchResults([]);
     } finally {
       setSearching(false);
+      if (convParamsKeyRef.current === askedKey) setSearching(false);
     }
     setTimeout(() => searchResultsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 250);
+    setTimeout(() => {
+      if (convParamsKeyRef.current === askedKey) searchResultsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }, 250);
   };
 
   // Opening an NPC as admin jumps straight into its most recently active
@@ -4702,7 +4834,7 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
                               onPointerLeave={() => endSendHold(false)}
                               onPointerCancel={() => endSendHold(false)}
                               onContextMenu={(e) => e.preventDefault()}
-                              disabled={!isCharActive || sendingRef.current || !selectedPlayerId}
+                              disabled={!isCharActive || sendingThreads.has(threadKey) || !selectedPlayerId}
                               title="Tap: queue until SchreckNet reopens. Hold: send now"
                               aria-label={sendHold === 'armed' ? 'Release to send now' : 'Queue until SchreckNet reopens, hold to send now'}
                               style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}
@@ -4725,12 +4857,15 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
                               type="button"
                               onClick={handleSendMessage}
                               onMouseDown={(e) => e.preventDefault()}
-                              disabled={!canSend || !isCharActive || sendingRef.current || (isAdmin && selectedContact?.type === 'npc' && !selectedPlayerId)}
+                              disabled={!canSend || !isCharActive || sendingThreads.has(threadKey) || (isAdmin && selectedContact?.type === 'npc' && !selectedPlayerId)}
                               title="Send"
                               aria-label="Send"
                               className="p-2 bg-primary/10 text-primary border border-primary/30 hover:bg-primary hover:text-on-primary transition-colors rounded shadow-[0_0_8px_rgba(255,179,174,0.1)] group flex items-center justify-center h-10 w-10 disabled:opacity-30 disabled:hover:bg-primary/10 disabled:hover:text-primary"
                             >
                               <span className="material-symbols-outlined text-[22px] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform">send</span>
+                              <span className={`material-symbols-outlined text-[22px] ${sendingThreads.has(threadKey) ? 'animate-spin' : 'group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform'}`}>
+                                {sendingThreads.has(threadKey) ? 'progress_activity' : 'send'}
+                              </span>
                             </button>
                           )
                         ) : (
@@ -4746,7 +4881,7 @@ export default function ChatSystem({ commsEnabled: propCommsEnabled, nextOpening
                             onPointerLeave={() => endEmojiHold(false)}
                             onPointerCancel={() => endEmojiHold(false)}
                             onContextMenu={(e) => e.preventDefault()}
-                            disabled={!canSend || !isCharActive || sendingRef.current || (isAdmin && selectedContact?.type === 'npc' && !selectedPlayerId)}
+                            disabled={!canSend || !isCharActive || sendingThreads.has(threadKey) || (isAdmin && selectedContact?.type === 'npc' && !selectedPlayerId)}
                             aria-label="Send the conversation emoji, hold to make it bigger"
                             title="Tap to send, hold to make it bigger"
                             style={{ touchAction: 'none', WebkitTouchCallout: 'none' }}

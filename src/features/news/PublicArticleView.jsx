@@ -601,7 +601,43 @@ export default function PublicArticleView() {
     );
   }
 
-  // 9. COURT ANNOUNCEMENT
+  // 9. LUBEN
+  if (article.theme === 'LUBEN') {
+    return (
+      <div className={`${themeStyles.articleWrapper} ${themeStyles.lubenWrapper}`}>
+        {helmet}
+        {backBtn}
+        <header className={themeStyles.lubenHeader}>
+          <Link to="/news/outlet/luben" style={{ display: 'flex', alignItems: 'center' }}>
+            <img src={themeObj.logo} alt={themeObj.name} className={themeStyles.lubenLogo} />
+          </Link>
+          <nav className={themeStyles.lubenNav}>
+            {['Videos', 'Nerdcult', 'Abaluben', 'Hot', 'Memes', 'Stories'].map(label => (
+              <Link key={label} to="/news/outlet/luben">{label}</Link>
+            ))}
+          </nav>
+        </header>
+        <div className={themeStyles.mainContent} style={{ marginTop: '2rem' }}>
+          <LeftAdSidebar />
+          <div className={`${themeStyles.articleBody} ${themeStyles.lubenArticle}`}>
+            <h1 className={themeStyles.lubenTitle}>{article.title}</h1>
+            {article.subtitle && <h3 className={themeStyles.lubenSubtitle}>{article.subtitle}</h3>}
+            <div className={themeStyles.lubenMeta}>
+              <span>{article.journalist_name || 'THE NEWSROOM'}</span>
+              <span>{articleDate}</span>
+            </div>
+            {renderMedia('8px')}
+            <div className={styles.fsBody} dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.body) }} style={{ marginTop: '2rem', color: 'inherit', fontFamily: 'inherit' }} />
+            <DisclaimerText />
+            <BottomAd />
+          </div>
+          <RightAdSidebar />
+        </div>
+      </div>
+    );
+  }
+
+  // 10. COURT ANNOUNCEMENT
   if (article.type === 'announcement') {
     const authorName = article.char_name || article.author_real_name || "Court Authority";
     const authorRole = getTopRole(article.char_titles, article.author_role, authorName);
@@ -644,7 +680,7 @@ export default function PublicArticleView() {
     );
   }
 
-  // 10. RUMOR
+  // 11. RUMOR
   if (isRumor || article.theme === 'RUMOR') {
     return (
       <div className={styles.page} style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', backgroundColor: '#0a0a0a', padding: '2rem 1rem' }}>

@@ -218,7 +218,6 @@ export default function CoterieManager({ adminMode = false }) {
       let id = editingId;
       if (editingId) {
         const { data } = await api.put(`/coteries/${editingId}`, payload);
-        await api.post(`/coteries/${editingId}/members/set`, { members: payload.members });
         (data.warnings || []).forEach((w) => publish({ message: w, type: 'info' }));
         publish({ message: 'Coterie updated.', type: 'success' });
       } else {

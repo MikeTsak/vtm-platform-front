@@ -14,6 +14,7 @@ const DISCORD_EMOJI_DEFINITIONS = [
   { key: 'outlet_kathimerini', label: 'Kathimerini', file: 'outlet_kathimerini.png', desc: 'Kathimerini press logo' },
   { key: 'outlet_gossip', label: 'Gossip tv', file: 'outlet_gossip.png', desc: 'Gossip tv celebrity press logo' },
   { key: 'outlet_opentv', label: 'Open TV', file: 'outlet_opentv.png', desc: 'Open Beyond TV logo' },
+  { key: 'outlet_luben', label: 'Luben', file: 'outlet_luben.png', desc: 'Luben lightning bolt logo' },
   { key: 'item_rumor', label: 'Whisper and Rumor', file: 'item_rumor.png', desc: 'Post it note whisper icon' }
 ];
 

@@ -8,6 +8,7 @@ export const NEWS_OUTLETS = {
   'GOSSIP': { name: 'Gossip TV', logo: 'https://cdn.gosmd.gr/img/1200/630/90/2016/05/19/1952016-14126.jpg?t=xRh4M6KRWfNTqee7gQzcuw', color: '#e6007e', url: 'www.gossip-tv.gr' },
   'OPENTV': { name: 'Open TV', logo: '/img/open-beyond-white.png', color: '#fa8301', url: 'www.tvopen.gr' },
   'ALTER': { name: 'Alter Channel', logo: '/img/alter-logo.png', color: '#d4af37', url: 'www.alter.gr' },
+  'LUBEN': { name: 'Luben', logo: '/img/luben-logo.svg', color: '#e90f76', url: 'www.luben.tv' },
   'RUMOR': { name: 'Rumor / Gossip', color: '#fbbf24', url: null }
 };
 
