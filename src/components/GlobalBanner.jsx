@@ -3,6 +3,7 @@ import React, { useState, useEffect } from 'react';
 import api from '../core/api';
 import styles from '../styles/GlobalBanner.module.css';
 import { sanitizeHtml } from '../utils/sanitizeHtml';
+import { setServerSnow } from './Snowfall';
 
 export default function GlobalBanner() {
   const [config, setConfig] = useState({ enabled: false, message: '', countdown: '' });
@@ -19,6 +20,7 @@ export default function GlobalBanner() {
           message: res.data.banner_message || '',
           countdown: res.data.banner_countdown || ''
         });
+        setServerSnow(res.data.snow_enabled === true);
       } catch (err) {
         console.error("Failed to load banner", err);
       }
@@ -38,6 +40,7 @@ export default function GlobalBanner() {
           message: data.banner_message || '',
           countdown: data.banner_countdown || ''
         });
+        setServerSnow(data.snow_enabled === true);
       } catch (e) {
         console.error("Failed to parse banner stream update", e);
       }

@@ -15,6 +15,7 @@ import { hasPremonitionPower } from '../utils/premonitionPower';
 
 // Pages & Components (Critical Path)
 import GlobalBanner from '../components/GlobalBanner';
+import Snowfall from '../components/Snowfall';
 import OfflineBanner from '../features/notification/OfflineBanner';
 import CookieConsent from '../components/CookieConsent';
 import Nav from '../ui/Nav';
@@ -308,6 +309,7 @@ function AppLayout() {
       </Helmet>
       <OfflineBanner />
       <GlobalBanner />
+      <Snowfall />
       <DebugSessionBar />
       <Nav />
       <div

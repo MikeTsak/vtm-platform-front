@@ -17,6 +17,7 @@ import { AuthCtx } from '../core/AuthContext';
 import { roleFlags } from '../core/useRole';
 import { useTheme } from '../core/ThemeContext';
 import Loading from '../ui/Loading';
+import { useSnow, toggleSnow } from '../components/Snowfall';
 import { formatAthensWeekdayDate } from '../utils/dateFormatter';
 import ElysiumInvitationModal from '../features/court/ElysiumInvitation';
 import { resolveDesign, surfaceBackground, greekAttrs } from '../features/court/elysiumPresets';
@@ -166,6 +167,7 @@ export default function Home() {
   // applies data-theme / --tint on every route and syncs with the server. Here
   // we only read the current value and drive the picker below.
   const { theme: activeTheme, setTheme: handleThemeChange } = useTheme();
+  const snow = useSnow();
   const [isShattering, setIsShattering] = useState(false);
   const [clickPoint, setClickPoint] = useState(null);
   const [shards, setShards] = useState([]);
@@ -464,7 +466,31 @@ export default function Home() {
               </div>
 
               <div className={styles.settingsIconsContainer} style={{ display: 'flex', gap: '12px', marginTop: '16px', justifyContent: 'flex-end' }}>
-                <button 
+                {snow.available && (
+                  <button
+                    type="button"
+                    title={`Snowfall ${snow.enabled ? 'ON' : 'OFF'}`}
+                    aria-label={`Snowfall ${snow.enabled ? 'on' : 'off'}, click to toggle`}
+                    aria-pressed={snow.enabled}
+                    onClick={toggleSnow}
+                    style={{
+                      background: 'rgba(0,0,0,0.4)',
+                      border: `1px solid ${snow.enabled ? 'var(--tint)' : 'var(--border-color)'}`,
+                      color: snow.enabled ? 'var(--tint)' : 'var(--text-muted)',
+                      borderRadius: '50%',
+                      width: '48px',
+                      height: '48px',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s',
+                      boxShadow: snow.enabled ? '0 0 10px var(--tint)' : 'none'
+                    }}
+                    data-cuelume-hover
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '1.2rem' }}>ac_unit</span>
+                  </button>
+                )}
+                <button
                   title={`UI Sounds ${safeMe.ui_sounds_enabled !== false ? 'ON' : 'OFF'}`}
                   onClick={async () => {
                     const newVal = safeMe.ui_sounds_enabled === false ? true : false;

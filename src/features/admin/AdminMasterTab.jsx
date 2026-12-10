@@ -59,6 +59,7 @@ export default function AdminMasterTab({ characters: propChars = null, users: pr
     return new Date(year, month - 1, 1);
   });
   const [bannerEnabled, setBannerEnabled] = useState(false);
+  const [snowEnabled, setSnowEnabled] = useState(false);
   const [bannerMessage, setBannerMessage] = useState('');
   const [bannerCountdown, setBannerCountdown] = useState('');
   const [loading, setLoading] = useState(true);
@@ -411,6 +412,7 @@ export default function AdminMasterTab({ characters: propChars = null, users: pr
       setSubscribeDowntimes(ntfyRes.data.subscribe_downtimes || false);
       setSubscribeNotes(ntfyRes.data.subscribe_notes || false);
       setBannerSettings(bannerRes.data);
+      setSnowEnabled(bannerRes.data.snow_enabled === true);
       setAvailableNpcs(npcsRes.data.npcs || []);
       setDisabledClans(clansRes.data?.disabledClans ?? null);
       if (charsRes?.data?.characters) {
@@ -867,6 +869,19 @@ export default function AdminMasterTab({ characters: propChars = null, users: pr
     } catch (e) { setErr('Failed to save banner config.'); } finally { setActionLoading(false); }
   };
 
+  // Saves on click (no Save button): the site picks it up live over the banner SSE stream.
+  const toggleSnow = async () => {
+    if (actionLoading) return;
+    const next = !snowEnabled;
+    setActionLoading(true); setMsg(''); setErr('');
+    try {
+      await api.post('/admin/system/banner', { snow_enabled: next });
+      setSnowEnabled(next);
+      setMsg(`Snowfall is now ${next ? 'ON' : 'OFF'} for everyone.`);
+      setTimeout(() => setMsg(''), 3000);
+    } catch (e) { setErr(formatApiError(e, 'Failed to update snowfall.')); } finally { setActionLoading(false); }
+  };
+
   const generateNtfyKey = async () => {
     setActionLoading(true); setMsg(''); setErr('');
     try {
@@ -1071,6 +1086,20 @@ export default function AdminMasterTab({ characters: propChars = null, users: pr
           <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={saveBanner} disabled={actionLoading} style={{ padding: '1rem', fontSize: '1.05rem', marginTop: '1rem' }}>
             {actionLoading ? 'Saving...' : 'Save Banner Configuration'}
           </button>
+        </div>
+      </div>
+
+      {/* SNOWFALL */}
+      <div style={{ background: 'var(--glass-bg)', backdropFilter: 'var(--glass-blur)', borderRadius: 'var(--radius-lg)', border: '1px solid var(--glass-border)', padding: '2rem', boxShadow: 'var(--glass-shadow)' }}>
+        <div style={{ borderBottom: '1px solid var(--glass-border)', paddingBottom: '1rem', marginBottom: '1.5rem' }}>
+          <h4 style={{ margin: 0, fontSize: '1.5rem', color: 'var(--text-color)' }}><span className="material-symbols-outlined" style={{ fontSize: 26, marginRight: '0.5rem', verticalAlign: '-0.2em' }}>ac_unit</span>Snowfall</h4>
+          <p style={{ margin: '5px 0 0 0', color: 'var(--text-secondary)' }}>Snow drifting down over the whole portal, for the Christmas spirit. Players can switch it off for themselves with the snowflake button on their homepage. It is skipped for anyone who has reduced motion turned on.</p>
+        </div>
+        <div onClick={toggleSnow} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: actionLoading ? 'wait' : 'pointer', background: 'var(--glass-inset)', padding: '1.2rem 1.5rem', borderRadius: 'var(--radius-md)', border: `1px solid ${snowEnabled ? 'var(--accent-purple)' : 'var(--glass-border)'}`, opacity: actionLoading ? 0.7 : 1 }}>
+          <h3 style={{ margin: 0, fontSize: '1.2rem', color: snowEnabled ? 'var(--accent-purple)' : 'var(--text-secondary)' }}>Let it snow</h3>
+          <div style={{ position: 'relative', width: '60px', height: '32px', background: snowEnabled ? 'var(--accent-purple)' : 'var(--glass-border)', borderRadius: '32px', transition: 'background 0.3s ease' }}>
+            <div style={{ position: 'absolute', top: '4px', left: snowEnabled ? '32px' : '4px', width: '24px', height: '24px', background: 'var(--text-color)', borderRadius: '50%', transition: 'left 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)' }} />
+          </div>
         </div>
       </div>
 
