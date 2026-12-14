@@ -45,7 +45,7 @@ export default function AdminSnowTab() {
 
   return (
     <div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(260px, 100%), 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
         <div
           role="switch"
           aria-checked={!!enabled}
@@ -82,6 +82,9 @@ export default function AdminSnowTab() {
 const card = { background: 'var(--glass-inset)', padding: '1.2rem 1.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--glass-border)' };
 const sub = { fontSize: '0.85rem', color: 'var(--text-secondary)', margin: '0.3rem 0 0.8rem' };
 const field = { display: 'grid', gap: '0.2rem', fontSize: '0.85rem', color: 'var(--text-secondary)' };
+const btn = { padding: '0.5rem 0.9rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--accent-purple)', background: 'transparent', color: 'var(--text-color)', cursor: 'pointer', font: 'inherit' };
+const btnMain = { ...btn, background: 'var(--accent-purple)', color: '#fff' };
+const input = { width: '100%', boxSizing: 'border-box', minWidth: 0 };
 const fmtBig = (n) => new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 
 // Live events and the city goal.
@@ -100,22 +103,22 @@ function LiveControls() {
   const left = st.live ? Math.max(1, Math.ceil((st.live.until_ms - Date.now()) / 60000)) : 0;
   const g = st.goal;
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
       <div style={card}>
         <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Live event</h3>
         <div style={sub}>{st.live ? <>Now: <b>{st.live.name}</b>, {left} min left.</> : 'Nothing running. Starting one tells every open page at once.'}</div>
         <label style={{ ...field, marginBottom: '0.8rem' }}>
           Minutes (1 to {st.max_min})
-          <input type="number" min={1} max={st.max_min} value={minutes} onChange={(e) => setMinutes(e.target.value)} style={{ maxWidth: '8rem' }} />
+          <input type="number" min={1} max={st.max_min} value={minutes} onChange={(e) => setMinutes(e.target.value)} style={{ ...input, maxWidth: '8rem' }} />
         </label>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
           {st.events.map((ev) => (
-            <button key={ev.kind} type="button" className="btn btn-outline" title={ev.desc}
+            <button key={ev.kind} type="button" style={btn} title={ev.desc}
               onClick={() => post('/admin/snow/live', { kind: ev.kind, minutes: Number(minutes) }, `${ev.name} started.`)}>
               {ev.name}
             </button>
           ))}
-          {st.live && <button type="button" className="btn btn-outline" onClick={() => post('/admin/snow/live', { kind: null }, 'Event stopped.')}>Stop</button>}
+          {st.live && <button type="button" style={btn} onClick={() => post('/admin/snow/live', { kind: null }, 'Event stopped.')}>Stop</button>}
         </div>
         <div style={{ ...sub, marginBottom: 0, marginTop: '0.8rem' }}>
           {st.events.map((ev) => <div key={ev.kind}><b>{ev.name}</b>: {ev.desc}</div>)}
@@ -129,18 +132,18 @@ function LiveControls() {
               <b>{g.title}</b>: {fmtBig(g.progress)} / {fmtBig(g.target)} snow ({Math.min(100, Math.floor((g.progress / g.target) * 100))}%),
               {Date.now() < g.until_ms ? ` until ${DAY.format(new Date(g.until_ms))}.` : ' time is up.'} Reward {g.reward_min} min of each player's production.
             </div>
-            <button type="button" className="btn btn-outline" onClick={() => post('/admin/snow/goal', { clear: true }, 'Goal removed.')}>Remove goal</button>
+            <button type="button" style={btn} onClick={() => post('/admin/snow/goal', { clear: true }, 'Goal removed.')}>Remove goal</button>
           </>
         ) : <div style={sub}>Everyone's snow counts toward one target; when it is reached, each player claims the reward once.</div>}
         <form
-          style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem', marginTop: '0.8rem' }}
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.6rem', marginTop: '0.8rem' }}
           onSubmit={(e) => { e.preventDefault(); post('/admin/snow/goal', { title: form.title, target: Number(form.target), reward_min: Number(form.reward_min), hours: Number(form.hours) }, 'Goal set.'); }}
         >
-          <label style={{ ...field, gridColumn: '1 / -1' }}>Name<input value={form.title} maxLength={80} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Καθαρό Σύνταγμα" /></label>
-          <label style={field}>Target snow<input type="number" min={1} value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} /></label>
-          <label style={field}>Reward (minutes of production)<input type="number" min={1} max={240} value={form.reward_min} onChange={(e) => setForm({ ...form, reward_min: e.target.value })} /></label>
-          <label style={field}>Runs for (hours)<input type="number" min={1} value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} /></label>
-          <div style={{ alignSelf: 'end' }}><button type="submit" className="btn btn-primary">{g ? 'Replace goal' : 'Set goal'}</button></div>
+          <label style={{ ...field, gridColumn: '1 / -1' }}>Name<input style={input} value={form.title} maxLength={80} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Καθαρό Σύνταγμα" /></label>
+          <label style={field}>Target snow<input style={input} type="number" min={1} value={form.target} onChange={(e) => setForm({ ...form, target: e.target.value })} /></label>
+          <label style={field}>Reward (minutes of production)<input style={input} type="number" min={1} max={240} value={form.reward_min} onChange={(e) => setForm({ ...form, reward_min: e.target.value })} /></label>
+          <label style={field}>Runs for (hours)<input style={input} type="number" min={1} value={form.hours} onChange={(e) => setForm({ ...form, hours: e.target.value })} /></label>
+          <div style={{ alignSelf: 'end' }}><button type="submit" style={btnMain}>{g ? 'Replace goal' : 'Set goal'}</button></div>
         </form>
       </div>
       {msg && <div aria-live="polite" style={{ gridColumn: '1 / -1', color: 'var(--text-secondary)' }}>{msg}</div>}

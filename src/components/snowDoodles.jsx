@@ -371,17 +371,43 @@ const HELPER_ART = {
     </>
   ),
   triandria: (
-    // the Triumvirate's truce: three hoods and a white flag
+    // Ο Ιωάννης ο Αρχαίος, the Triumvirate's Nosferatu: bald, bat ears, long fangs, a sewer grate
     <>
-      <path d="M30 4 V30" {...line} stroke="#8d5524" strokeWidth="2.6" />
-      <path d="M30 5 Q38 2 44 6 Q38 10 30 13 Z" fill="#fff" {...line} strokeWidth="2" />
-      {[8, 20, 32].map((x) => (
-        <g key={x}>
-          <path d={`M${x - 7} 46 Q${x - 7} 26 ${x} 22 Q${x + 7} 26 ${x + 7} 46 Z`} fill="#37474f" {...line} strokeWidth="2.2" />
-          <ellipse cx={x} cy="32" rx="3" ry="2.4" fill={INK} />
-          <circle cx={x - 1.2} cy="31.6" r="0.8" fill="#e63946" /><circle cx={x + 1.2} cy="31.6" r="0.8" fill="#e63946" />
-        </g>
-      ))}
+      <rect x="4" y="38" width="40" height="8" rx="1.5" fill="#455a64" {...line} />
+      <path d="M10 38 v8 M18 38 v8 M26 38 v8 M34 38 v8" {...line} strokeWidth="1.6" />
+      <path d="M8 40 Q8 24 24 22 Q40 24 40 40 Z" fill="#37474f" {...line} />
+      <path d="M10 10 L16 18 M38 10 L32 18" {...line} />
+      <path d="M8 8 L17 16 L14 21 Z M40 8 L31 16 L34 21 Z" fill="#b0bec5" {...line} strokeWidth="1.6" />
+      <ellipse cx="24" cy="19" rx="10" ry="11" fill="#cfd8dc" {...line} />
+      <circle cx="20" cy="17" r="1.8" fill="#e63946" /><circle cx="28" cy="17" r="1.8" fill="#e63946" />
+      <path d="M19 25 h10" {...line} strokeWidth="1.8" />
+      <path d="M21 25 l1 4 l1 -4 M25 25 l1 4 l1 -4" fill="#fff" {...line} strokeWidth="1.2" />
+    </>
+  ),
+  grigorios: (
+    // Ο Γρηγόριος ο Αρχαίος, the Lasombra: a dark noble whose shadow tendrils carry the snow
+    <>
+      <path d="M2 44 Q8 34 4 26 M46 44 Q40 34 44 24 M14 46 Q12 38 6 36 M34 46 Q36 38 42 36" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" />
+      <path d="M8 46 Q8 28 24 26 Q40 28 40 46 Z" fill="#1a1a2e" {...line} />
+      <path d="M14 30 L24 40 L34 30" fill="none" stroke="#b71c1c" strokeWidth="2.2" />
+      <circle cx="24" cy="17" r="9" fill="#e0d6cc" {...line} />
+      <path d="M15 14 Q24 2 33 14 Q28 9 24 13 Q20 9 15 14 Z" fill="#111" />
+      <circle cx="20.5" cy="17" r="1.3" fill={INK} /><circle cx="27.5" cy="17" r="1.3" fill={INK} />
+      <path d="M21 22 Q24 20.5 27 22" fill="none" {...line} strokeWidth="1.6" />
+      <circle cx="4" cy="24" r="3" fill="#fff" {...line} strokeWidth="1.2" /><circle cx="44" cy="22" r="3" fill="#fff" {...line} strokeWidth="1.2" />
+    </>
+  ),
+  vasileios: (
+    // Ο Βασίλειος ο Αρχαίος, the Malkavian: wild white hair, spiral eyes, a crooked smile
+    <>
+      <path d="M8 46 Q8 30 24 28 Q40 30 40 46 Z" fill="#6a1b9a" {...line} />
+      <path d="M10 18 L4 12 L12 13 L8 5 L16 10 L18 2 L22 9 L26 2 L28 10 L36 4 L33 12 L42 10 L36 18 Z" fill="#eceff1" {...line} strokeWidth="1.6" />
+      <circle cx="24" cy="19" r="9" fill="#f1e3d3" {...line} />
+      <path d="M20 18 m-2.4 0 a2.4 2.4 0 1 0 4.8 0 a1.6 1.6 0 1 0 -3.2 0 a0.8 0.8 0 1 0 1.6 0" fill="none" {...line} strokeWidth="1.1" />
+      <path d="M28 18 m-2.4 0 a2.4 2.4 0 1 0 4.8 0 a1.6 1.6 0 1 0 -3.2 0 a0.8 0.8 0 1 0 1.6 0" fill="none" {...line} strokeWidth="1.1" />
+      <path d="M19 24 Q22 27 25 23 Q27 26 29 24" fill="none" {...line} strokeWidth="1.6" />
+      <circle cx="42" cy="34" r="4" fill="#ffd23f" {...line} strokeWidth="1.4" />
+      <path d="M41 33 h0.1 M43 33 h0.1 M40.5 35.5 Q42 37 43.5 35.5" {...line} strokeWidth="1.2" />
     </>
   ),
   bloodhunt: (

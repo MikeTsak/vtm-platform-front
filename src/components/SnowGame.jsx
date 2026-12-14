@@ -78,7 +78,7 @@ const NPC_LINES = [
 // late helpers you own add a line of their own; a list of [owned, line] gets
 // stranger the more you own (Cookie Clicker's grandmas): the highest tier reached shows.
 const OWNED_LINES = {
-  kassifoni: 'Η Κασσιφώνη Giovanni ξύπνησε τους νεκρούς της για να φτυαρίσουν. Δεν διαμαρτυρήθηκαν. Ούτε ο ένας. Ποτέ.',
+  kassifoni: 'Η Κασσιφώνη Καληφώνη ξύπνησε τους νεκρούς της για να φτυαρίσουν. Δεν διαμαρτυρήθηκαν. Ούτε ο ένας. Ποτέ.',
   akindynos: 'Ο Ακίνδυνος ανέβασε 400 φωτογραφίες από το χιόνι σου. Σε όλες κλείνεις τα μάτια.',
   ministry: 'Το Υπουργείο Μαζέματος Χιονιού ζητάει βεβαίωση ότι το χιόνι σου είναι χιόνι. Με γνήσιο υπογραφής.',
   mages: 'Οι Μάγοι έκαναν το χιόνι σου περιστέρια. Τα περιστέρια κάθονται στο αυτοκίνητό σου.',
@@ -103,7 +103,9 @@ const OWNED_LINES = {
   rumors: 'A new rumour: your snow pile is "fake". Posted anonymously, of course.',
   alter: 'Το Alter is filming your helpers live. Panel of 9 experts: "too much snow".',
   nekropoli: 'Your Necropolis crew came back. All of them. Nobody believes it.',
-  triandria: 'The Triumvirate shovels your street. You count your shovels anyway.',
+  triandria: 'Ο Ιωάννης ο Αρχαίος καθάρισε τον δρόμο σου από κάτω. Το πρωί λείπει και η αποχέτευση.',
+  grigorios: 'Οι σκιές του Γρηγόριου του Αρχαίου μάζεψαν το χιόνι σου. Και τη σκιά του γείτονα.',
+  vasileios: 'Ο Βασίλειος ο Αρχαίος σού έστειλε μήνυμα: «Μην αγοράσεις άλλο φτυάρι». Δεν εξήγησε. Ποτέ δεν εξηγεί.',
   bloodhunt: 'Blood Hunt on the snow: every flake is now a legal target.',
   sun: 'You own the Sun. Please do not look at it.',
 };
@@ -128,8 +130,8 @@ function tickerLines(n, gs, f) {
 }
 
 // Random names for the personalised helpers, from /snow/flavor's pools (ghouls
-// and retainers from the whole game, visible Tremere). Buying a helper or one
-// of its upgrades re-rolls that helper's name only.
+// and retainers from the whole game, visible Tremere). All re-roll every minute;
+// buying a helper or one of its upgrades re-rolls that helper's name at once.
 const NAME_OF = { ghoul: ['ghoul', 'ghouls'], thinblood: ['retainer', 'retainers'], chantry: ['tremere', 'tremere'] };
 const rollName = (f, helper) => {
   const [key, pool] = NAME_OF[helper] || [];
@@ -196,7 +198,8 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
       .catch(() => {});
     const loadFeed = () => api.get('/snow/feed').then(({ data }) => { if (alive) { setFeed(data.lines || []); setGoal(data.goal || null); } }).catch(() => {});
     loadFeed();
-    const feedId = setInterval(loadFeed, FEED_SECS * 1000);
+    // every minute: fresh live lines, and new ghoul/retainer/Tremere names (rotate through everyone)
+    const feedId = setInterval(() => { loadFeed(); if (flavorRef.current) setNames(rollNames(flavorRef.current)); }, FEED_SECS * 1000);
     return () => { alive = false; clearInterval(feedId); };
   }, []);
   useEffect(() => {
@@ -411,7 +414,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
             ))}
           </div>
           <div className={css.stage}>
-            <Orbit counts={helpers.map((h) => Math.min(h.owned, 99)).join(',')} flurry={Math.min(28, Math.ceil(Math.log2(1 + gs.per_sec) * 3))} />
+            <Orbit counts={helpers.map((h) => `${h.id}:${Math.min(h.owned, 99)}`).join(',')} flurry={Math.min(28, Math.ceil(Math.log2(1 + gs.per_sec) * 3))} />
             {comboN >= COMBO_SHOW_AT && <span key={comboN} className={`${css.combo} ${css.comboPop}`} aria-hidden="true">Combo x{comboN}</span>}
             <button
               type="button"
@@ -578,26 +581,32 @@ const RINGS = [
   { ids: ['ghoul'], cap: 20, r: 0.29, size: 36, secs: 90 },
   { ids: ['thinblood', 'warrens'], cap: 11, r: 0.37, size: 42, secs: 120, reverse: true },
   // the outer ring shares `total` places between every big helper owned
-  { ids: ['chantry', 'rabble', 'fleet', 'elysium', 'metro', 'kotes', 'kallikantzaroi', 'rumors', 'alter', 'nekropoli', 'triandria', 'bloodhunt', 'sun'], cap: 6, total: 24, r: 0.44, size: 46, secs: 160 },
+  { ids: null, cap: 6, total: 24, r: 0.44, size: 46, secs: 160 }, // null: every other helper, in ladder order
 ];
-const HELPER_ORDER = ['ghoul', 'thinblood', 'warrens', 'chantry', 'rabble', 'fleet', 'elysium',
-  'metro', 'kotes', 'kallikantzaroi', 'rumors', 'alter', 'nekropoli', 'triandria', 'bloodhunt', 'sun'];
 const WORK_SECS = {
   ghoul: 1.3, thinblood: 0.9, warrens: 2.2, chantry: 2.6, rabble: 0.55, fleet: 1.7, elysium: 2.4,
   metro: 2.0, kotes: 0.6, kallikantzaroi: 0.5, rumors: 1.5, alter: 1.8, nekropoli: 2.3, triandria: 2.8, bloodhunt: 0.7, sun: 4,
+  akindynos: 1.6, ministry: 2.4, logistis: 1.2, kronos: 2.6, mages: 2.2, kassifoni: 2.5, therian: 0.7,
+  hades: 2.3, grigorios: 2.6, vasileios: 1.9, sanatorio: 2.8,
 };
 
+// counts: "id:n,id:n" in the server's ladder order (by id, never by position:
+// new helpers get inserted mid-ladder).
 const Orbit = memo(function Orbit({ counts, flurry }) {
-  const owned = Object.fromEntries(counts.split(',').map((n, i) => [HELPER_ORDER[i], Number(n) || 0]));
+  const pairs = counts.split(',').map((x) => x.split(':'));
+  const owned = Object.fromEntries(pairs.map(([id, n]) => [id, Number(n) || 0]));
+  const inner = new Set(RINGS.flatMap((r) => r.ids || []));
+  const rest = pairs.map(([id]) => id).filter((id) => !inner.has(id));
   return (
     <div className={css.orbit} aria-hidden="true">
       {Array.from({ length: flurry }, (_, i) => (
         <span key={`f${i}`} className={css.flurry} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${-((i * 0.53) % 3)}s`, animationDuration: `${2.4 + ((i * 0.31) % 1.6)}s` }} />
       ))}
       {RINGS.map((ring, ri) => {
-        const kinds = ring.ids.filter((id) => owned[id] > 0).length;
+        const ids = ring.ids || rest;
+        const kinds = ids.filter((id) => owned[id] > 0).length;
         const cap = ring.total ? Math.max(1, Math.min(ring.cap, Math.floor(ring.total / Math.max(1, kinds)))) : ring.cap;
-        const items = ring.ids.flatMap((id) => Array.from({ length: Math.min(owned[id] || 0, cap) }, () => id));
+        const items = ids.flatMap((id) => Array.from({ length: Math.min(owned[id] || 0, cap) }, () => id));
         if (!items.length) return null;
         return (
           <div key={ri} className={css.ring} style={{ animationDuration: `${ring.secs}s`, animationDirection: ring.reverse ? 'reverse' : 'normal' }}>
@@ -605,10 +614,10 @@ const Orbit = memo(function Orbit({ counts, flurry }) {
               <span
                 key={`${id}${i}`}
                 className={`${css.orbiter} ${css[`k_${id}`] || ''}`}
-                style={{ '--a': `${(360 / items.length) * i}deg`, '--r': ring.r, '--size': `${ring.size}px`, '--dur': `${WORK_SECS[id]}s` }}
+                style={{ '--a': `${(360 / items.length) * i}deg`, '--r': ring.r, '--size': `${ring.size}px`, '--dur': `${WORK_SECS[id] || 2}s` }}
               >
                 {/* golden-ratio offsets: a crowd that works out of step */}
-                <span className={css.work} style={{ animationDelay: `${-(((i * 0.618) % 1) * WORK_SECS[id]).toFixed(2)}s` }}><HelperIcon id={id} /></span>
+                <span className={css.work} style={{ animationDelay: `${-(((i * 0.618) % 1) * (WORK_SECS[id] || 2)).toFixed(2)}s` }}><HelperIcon id={id} /></span>
               </span>
             ))}
           </div>
