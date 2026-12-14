@@ -414,7 +414,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
             ))}
           </div>
           <div className={css.stage}>
-            <Orbit counts={helpers.map((h) => `${h.id}:${Math.min(h.owned, 99)}`).join(',')} flurry={Math.min(28, Math.ceil(Math.log2(1 + gs.per_sec) * 3))} />
+            <Orbit counts={helpers.map((h) => `${h.id}:${Math.min(h.owned, 10)}`).join(',')} flurry={Math.min(28, Math.ceil(Math.log2(1 + gs.per_sec) * 3))} />
             {comboN >= COMBO_SHOW_AT && <span key={comboN} className={`${css.combo} ${css.comboPop}`} aria-hidden="true">Combo x{comboN}</span>}
             <button
               type="button"
@@ -575,14 +575,32 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
 // SnowGame.module.css .k_<id>): ghouls dig and fling snow, retainers sweep,
 // Γιαννάκης pops out of a manhole and drags snow under, Tremere circles flare,
 // the Christmas Box rattles and bursts, Άδμητος's cameras pan, ΑΑΔΕ stamps.
-// More owned = more shown, capped per ring. Memoised on the owned counts, so
-// the counter's 100 ms tick doesn't re-render it. Pure CSS animation.
-const RINGS = [
-  { ids: ['ghoul'], cap: 20, r: 0.29, size: 36, secs: 90 },
-  { ids: ['thinblood', 'warrens'], cap: 11, r: 0.37, size: 42, secs: 120, reverse: true },
-  // the outer ring shares `total` places between every big helper owned
-  { ids: null, cap: 6, total: 24, r: 0.44, size: 46, secs: 160 }, // null: every other helper, in ladder order
-];
+// Every kind shows one figure per owned copy, up to SHOW_MAX, ghouls innermost,
+// then the ladder outward. Rings and figure size are picked so the whole crowd
+// fits: few helpers = big figures on two rings, everything owned = small
+// figures on four or five. If even the smallest size can't hold them all,
+// every kind is trimmed evenly (never below one). Memoised on the owned
+// counts, so the counter's 100 ms tick doesn't re-render it. Pure CSS animation.
+const SHOW_MAX = 10;
+const BALL_R = 0.23; // the ball is 42% of the stage, plus a little air
+const SIZES = [0.11, 0.095, 0.082, 0.07, 0.062]; // figure size as a share of the stage
+function ringsFor(f) {
+  const out = [];
+  for (let r = 0.5 - f / 2 - 0.005; r - f / 2 >= BALL_R; r -= f * 1.02) out.unshift({ r, cap: Math.floor((2 * Math.PI * r) / (f * 1.08)) });
+  return out;
+}
+function layout(want) {
+  for (const f of SIZES) {
+    const rings = ringsFor(f);
+    if (want.reduce((t, [, n]) => t + n, 0) <= rings.reduce((t, x) => t + x.cap, 0)) return { f, rings, want };
+  }
+  const f = SIZES[SIZES.length - 1];
+  const rings = ringsFor(f);
+  const room = rings.reduce((t, x) => t + x.cap, 0);
+  let k = SHOW_MAX;
+  while (k > 1 && want.reduce((t, [, n]) => t + Math.min(n, k), 0) > room) k -= 1;
+  return { f, rings, want: want.map(([id, n]) => [id, Math.min(n, k)]) };
+}
 const WORK_SECS = {
   ghoul: 1.3, thinblood: 0.9, warrens: 2.2, chantry: 2.6, rabble: 0.55, fleet: 1.7, elysium: 2.4,
   metro: 2.0, kotes: 0.6, kallikantzaroi: 0.5, rumors: 1.5, alter: 1.8, nekropoli: 2.3, triandria: 2.8, bloodhunt: 0.7, sun: 4,
@@ -593,28 +611,26 @@ const WORK_SECS = {
 // counts: "id:n,id:n" in the server's ladder order (by id, never by position:
 // new helpers get inserted mid-ladder).
 const Orbit = memo(function Orbit({ counts, flurry }) {
-  const pairs = counts.split(',').map((x) => x.split(':'));
-  const owned = Object.fromEntries(pairs.map(([id, n]) => [id, Number(n) || 0]));
-  const inner = new Set(RINGS.flatMap((r) => r.ids || []));
-  const rest = pairs.map(([id]) => id).filter((id) => !inner.has(id));
+  const owned = counts.split(',').map((x) => x.split(':')).map(([id, n]) => [id, Math.min(SHOW_MAX, Number(n) || 0)]).filter(([, n]) => n > 0);
+  const { f, rings, want } = layout(owned);
+  const queue = want.flatMap(([id, n]) => Array.from({ length: n }, () => id));
+  let at = 0;
   return (
     <div className={css.orbit} aria-hidden="true">
       {Array.from({ length: flurry }, (_, i) => (
         <span key={`f${i}`} className={css.flurry} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${-((i * 0.53) % 3)}s`, animationDuration: `${2.4 + ((i * 0.31) % 1.6)}s` }} />
       ))}
-      {RINGS.map((ring, ri) => {
-        const ids = ring.ids || rest;
-        const kinds = ids.filter((id) => owned[id] > 0).length;
-        const cap = ring.total ? Math.max(1, Math.min(ring.cap, Math.floor(ring.total / Math.max(1, kinds)))) : ring.cap;
-        const items = ids.flatMap((id) => Array.from({ length: Math.min(owned[id] || 0, cap) }, () => id));
+      {rings.map((ring, ri) => {
+        const items = queue.slice(at, at + ring.cap);
+        at += items.length;
         if (!items.length) return null;
         return (
-          <div key={ri} className={css.ring} style={{ animationDuration: `${ring.secs}s`, animationDirection: ring.reverse ? 'reverse' : 'normal' }}>
+          <div key={ri} className={css.ring} style={{ animationDuration: `${Math.round(ring.r * 360)}s`, animationDirection: ri % 2 ? 'reverse' : 'normal' }}>
             {items.map((id, i) => (
               <span
                 key={`${id}${i}`}
                 className={`${css.orbiter} ${css[`k_${id}`] || ''}`}
-                style={{ '--a': `${(360 / items.length) * i}deg`, '--r': ring.r, '--size': `${ring.size}px`, '--dur': `${WORK_SECS[id] || 2}s` }}
+                style={{ '--a': `${(360 / items.length) * i}deg`, '--r': ring.r, '--size': `calc(var(--s) * ${f})`, '--dur': `${WORK_SECS[id] || 2}s` }}
               >
                 {/* golden-ratio offsets: a crowd that works out of step */}
                 <span className={css.work} style={{ animationDelay: `${-(((i * 0.618) % 1) * (WORK_SECS[id] || 2)).toFixed(2)}s` }}><HelperIcon id={id} /></span>
