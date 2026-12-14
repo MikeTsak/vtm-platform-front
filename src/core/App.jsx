@@ -309,7 +309,8 @@ function AppLayout() {
       </Helmet>
       <OfflineBanner />
       <GlobalBanner />
-      <Snowfall />
+      {/* the snow + its Easter-egg game can never take the site down with it */}
+      <ErrorBoundary fallback={null}><Snowfall /></ErrorBoundary>
       <DebugSessionBar />
       <Nav />
       <div

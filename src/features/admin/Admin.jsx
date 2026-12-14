@@ -12,6 +12,7 @@ import { useMediaQuery, ADMIN_MOBILE_BREAKPOINT as MOBILE_BREAKPOINT } from '../
 const AdminLogs = lazyWithRetry(() => import('./AdminLogs'));
 const AdminJobsTab = lazyWithRetry(() => import('./AdminJobsTab'));
 const StatsTab = lazyWithRetry(() => import('./StatsTab'));
+const AdminSnowTab = lazyWithRetry(() => import('./AdminSnowTab'));
 
 // Lazy-loaded Tab Components (On-demand chunks)
 const AdminHomeTab = lazyWithRetry(() => import('./AdminHomeTab'));
@@ -131,6 +132,7 @@ const NAV_SECTIONS = [
     icon: 'query_stats',
     items: [
       { id: 'stats',    icon: 'bar_chart',      label: 'Stats',            hint: 'Charts across all systems', keywords: ['statistics', 'charts', 'activity', 'metrics', 'graphs', 'data', 'numbers'] },
+      { id: 'snow',     icon: 'ac_unit',        label: 'Snow',             hint: 'Snow switch and the snow game season', keywords: ['snow', 'christmas', 'winter', 'snowfall', 'game', 'clicker', 'leaderboard', 'season'] },
       { id: 'activity', icon: 'calendar_month', label: 'Activity Heatmap', hint: 'Compare player presence', keywords: ['activity', 'heatmap', 'compare', 'presence', 'online', 'sessions', 'time', 'playtime', 'calendar'] },
       { id: 'bloodweb', icon: 'radar',          label: 'Blood Web',        hint: 'Hunger and potency radar', keywords: ['radar', 'map', 'connections', 'relationships', 'conspiracy', 'nodes', 'rumors', 'secrets', 'network', 'hunger', 'blood potency'] },
       { id: 'dice',     icon: 'casino',         label: 'Dice Logs',        hint: 'Rolls, crits, and botches', keywords: ['rolls', 'rng', 'botches', 'successes', 'crits', 'history', 'messy critical', 'bestial failure', 'rouse checks', 'normal dice', 'hunger dice'] },
@@ -984,6 +986,7 @@ async function grantXP(character_id, delta) {
     // Intelligence
     activity: () => <ActivityHeatmap users={users} />,
     stats:    () => <StatsTab />,
+    snow:     () => <AdminSnowTab />,
     chat:     () => (
       <AdminChatLogsTab
         messages={allMessages}

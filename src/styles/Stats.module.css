@@ -211,3 +211,95 @@
 .posterSquare .card { padding: 1em 1.1em; }
 .posterFoot { text-align: center; color: var(--muted); font-size: 0.8em; letter-spacing: 0.06em; border-top: 1px solid var(--line); padding-top: 1em; }
 .posterSquare .posterFoot { font-size: 0.5em; }
+
+/* ---------------- Snow theme (Admin > Snow, StatsTab theme="snow") ----------------
+   The snow game's doodle look (styles/SnowGame.module.css): paper cards, thick
+   ink outlines, hard offset shadows, uneven corners, bright flat colours, Patrick
+   Hand + Comic Relief (Greek; loaded by AdminSnowTab). html2canvas draws the
+   poster: text-shadow and rotate are fine, -webkit-text-stroke is not. */
+.snow {
+  --card: #fffaf0;
+  --line: #1e1b2e;
+  --grid: #1e1b2e;
+  --ink: #1e1b2e;
+  --ink2: #3d3852;
+  --muted: #6b6580;
+  --accent: #e63946;
+  --accent-soft: #ffd23f;
+  --gold: #1e1b2e;
+  --hand: 'Patrick Hand', 'Comic Relief', 'Comic Sans MS', sans-serif;
+}
+.snow .section {
+  padding: 1.2em 1.3em 1.5em; color: var(--ink);
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.16) 0 3px, transparent 4px) 0 0 / 46px 46px,
+    linear-gradient(160deg, #6a4cff, #3b1fa8);
+  border: 4px solid var(--ink); border-radius: 28px 18px 32px 16px / 18px 30px 16px 28px;
+  box-shadow: 6px 6px 0 var(--ink);
+}
+.snow .sectionHead { border-bottom: 2px dashed rgba(255, 255, 255, 0.45); }
+.snow .sectionHead .count, .snow .linkBtn { color: #fff; font-family: var(--hand); font-size: 1em; }
+.snow .sectionTitle {
+  font-family: var(--hand); font-weight: 400; font-size: 1.9em; letter-spacing: 0.02em; color: #fff;
+  text-shadow: 3px 3px 0 #1e1b2e;
+}
+.snow .card {
+  font-family: var(--hand); font-size: 1.12em; color: var(--ink); background: var(--card);
+  border: 3px solid var(--ink); border-radius: 18px 12px 20px 10px / 12px 20px 10px 18px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.snow .grid > :nth-child(3n + 1) > .card, .snow .posterGrid > :nth-child(3n + 1) > .card { transform: rotate(-0.7deg); }
+.snow .grid > :nth-child(3n + 2) > .card, .snow .posterGrid > :nth-child(3n + 2) > .card { transform: rotate(0.5deg); }
+.snow .pick { border-radius: 18px; }
+.snow .pick[aria-pressed='true'] > .card { border-color: var(--ink); }
+.snow .cardTitle { font-size: 1.05em; font-weight: 400; text-transform: none; letter-spacing: 0; color: #e63946; }
+.snow .heroValue { font-weight: 400; font-size: 3.6em; color: var(--ink); text-shadow: 3px 3px 0 #ffd23f; letter-spacing: 0; }
+.snow .tileLabel { font-size: 0.9em; color: var(--ink2); }
+.snow .tileValue { font-weight: 400; font-size: 1.8em; }
+.snow .tileSub, .snow .sub, .snow .barValue, .snow .listValue { color: var(--ink2); }
+.snow .awardIcon { background: #ffd23f; color: var(--ink); border: 3px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.snow .grid > :nth-child(odd) .awardIcon, .snow .posterGrid > :nth-child(odd) .awardIcon { background: #8fd3ff; }
+.snow .awardTitle { font-family: var(--hand); font-size: 1.05em; letter-spacing: 0; color: #e63946; }
+.snow .who { font-weight: 400; font-size: 1.3em; }
+.snow .bar { height: 1em; border: 2px solid var(--ink); border-radius: 3px 8px 6px 3px; background: #ffd23f; }
+.snow .barRow:nth-child(4n + 2) .bar { background: #8fd3ff; }
+.snow .barRow:nth-child(4n + 3) .bar { background: #7ae582; }
+.snow .barRow:nth-child(4n + 4) .bar { background: #ff8fab; }
+.snow .barRow:first-child .bar { background: #e63946; }
+.snow .barLabel { color: var(--ink); font-size: 0.95em; }
+.snow .listRow { border-top: 2px dashed rgba(30, 27, 46, 0.25); }
+.snow .rank {
+  display: inline-flex; align-items: center; justify-content: center; width: 1.6em; height: 1.6em;
+  border: 2px solid var(--ink); border-radius: 50%; color: var(--ink); background: #fff; font-size: 0.85em;
+}
+.snow .listRow:nth-child(1) .rank { background: #ffd23f; }
+.snow .listRow:nth-child(2) .rank { background: #d9dde3; }
+.snow .listRow:nth-child(3) .rank { background: #e8a46b; }
+.snow .listName { font-size: 1em; }
+.snow .check { border-color: var(--ink); background: #fff; }
+.snow .pick[aria-pressed='true'] .check { background: #e63946; border-color: var(--ink); }
+
+.poster.snow {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.16) 0 3px, transparent 4px) 0 0 / 46px 46px,
+    linear-gradient(160deg, #6a4cff, #3b1fa8);
+  border: 6px solid #1e1b2e; border-radius: 0;
+}
+.poster.snow .posterTitle { font-family: var(--hand); font-weight: 400; color: #fff; text-shadow: 4px 4px 0 #1e1b2e; letter-spacing: 0.02em; }
+.poster.snow .posterPeriod { font-family: var(--hand); color: #ffd23f; font-weight: 400; font-size: 1.4em; text-shadow: 2px 2px 0 #1e1b2e; }
+.poster.snow .brand { color: #fff; }
+.poster.snow .posterFoot { color: rgba(255, 255, 255, 0.8); border-top-color: rgba(255, 255, 255, 0.35); font-family: var(--hand); }
+.posterSquare.snow .posterPeriod { font-size: 0.85em; }
+/* Admin.module.css forces Playfair on every h1-h6 with !important. */
+.snow .sectionTitle, .snow .cardTitle, .poster.snow .posterTitle { font-family: var(--hand) !important; }
+/* clan logos are white: give them an ink disc on paper */
+.snow .clanMark, .snow .clanMarkSm { background: #1e1b2e; border-radius: 50%; box-sizing: content-box; padding: 0.18em; }
+.snow .who { font-size: 1.12em; }
+.snow .who > span { overflow-wrap: break-word; word-break: normal; hyphens: none; }
+/* player avatars (statsCards Mark): round, in the same slot as a clan logo */
+.avatar, .avatarSm { flex: 0 0 auto; border-radius: 50%; display: block; background: #1e1b2e; }
+.avatar { width: 1.6em; height: 1.6em; }
+.avatarSm { width: 1.35em; height: 1.35em; }
+.snow .avatar, .snow .avatarSm { border: 2px solid #1e1b2e; box-sizing: border-box; }
+.snow .avatar { width: 2em; height: 2em; }
+.snow .avatarSm { width: 1.6em; height: 1.6em; }

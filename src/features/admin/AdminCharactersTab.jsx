@@ -4,6 +4,7 @@ import api from '../../core/api';
 import styles from '../../styles/Admin.module.css';
 import FaGlyph from '../../ui/FaGlyph';
 import generateVTMCharacterSheetPDF from '../../utils/pdfGenerator';
+import downloadVampireAppJson from '../../utils/vampireAppExport';
 import MiniSearch from 'minisearch';
 import Avatar from '../../components/Avatar';
 import { symlogo, CLAN_HEX as CLAN_COLORS } from '../../data/clans';
@@ -490,6 +491,13 @@ export default function AdminCharactersTab({ users, onOpenEditor, onChanged }) {
                     {openingId === c.id ? 'Opening…' : 'Open Editor'}
                   </button>
                   <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => generateVTMCharacterSheetPDF(c)}>PDF</button>
+                  <button
+                    className={`${styles.btn} ${styles.btnSecondary}`}
+                    onClick={() => downloadVampireAppJson(c)}
+                    title="Download a .json that imports into the Android app Vampire V5 Character Creator"
+                  >
+                    Vampire App
+                  </button>
                 </div>
 
                 {/* Secondary Actions */}

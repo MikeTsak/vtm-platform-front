@@ -548,7 +548,7 @@ export default function AdminDowntimesTab({ characters = [] }) {
         setHideStatus(prev => ({ ...prev, submitted: false }));
       } else if (urlStatusFilter === 'Needs a Scene') {
         setHideStatus(prev => ({ ...prev, 'Needs a Scene': false }));
-      } else if (urlStatusFilter === 'unassigned_resolver' || urlStatusFilter === 'resolved_mike' || urlStatusFilter === 'resolved_kikos') {
+      } else if (urlStatusFilter === 'unassigned_resolver' || urlStatusFilter === 'resolved_mike' || urlStatusFilter === 'resolved_kikos' || urlStatusFilter === 'resolved_collab') {
         setHideStatus(prev => ({ ...prev, resolved: false, 'Resolved in scene': false }));
       }
     }
@@ -564,7 +564,7 @@ export default function AdminDowntimesTab({ characters = [] }) {
     }, { replace: true });
     if (val === 'approved_st' || val === 'Approved: Mike or Kikos') {
       setHideStatus(prev => ({ ...prev, 'Approved: Kikos': false, 'Approved: Mike': false }));
-    } else if (val === 'unassigned_resolver' || val === 'resolved_mike' || val === 'resolved_kikos') {
+    } else if (val === 'unassigned_resolver' || val === 'resolved_mike' || val === 'resolved_kikos' || val === 'resolved_collab') {
       setHideStatus(prev => ({ ...prev, resolved: false, 'Resolved in scene': false }));
     } else if (val && hideStatus[val]) {
       setHideStatus(prev => ({ ...prev, [val]: false }));
@@ -875,14 +875,16 @@ export default function AdminDowntimesTab({ characters = [] }) {
       } else if (statusFilter === 'unassigned_resolver') {
         dropdownOk = (rowStatus === 'resolved' || rowStatus === 'Resolved in scene') && !r.resolved_by;
       } else if (statusFilter === 'resolved_mike') {
-        dropdownOk = (rowStatus === 'resolved' || rowStatus === 'Resolved in scene') && (r.resolved_by === 3 || String(r.resolved_by_name || '').toLowerCase() === 'mike');
+        dropdownOk = (rowStatus === 'resolved' || rowStatus === 'Resolved in scene') && !r.resolved_collab && (r.resolved_by === 3 || String(r.resolved_by_name || '').toLowerCase() === 'mike');
+      } else if (statusFilter === 'resolved_collab') {
+        dropdownOk = (rowStatus === 'resolved' || rowStatus === 'Resolved in scene') && !!r.resolved_collab;
       } else if (statusFilter === 'resolved_kikos') {
-        dropdownOk = (rowStatus === 'resolved' || rowStatus === 'Resolved in scene') && (r.resolved_by === 5 || String(r.resolved_by_name || '').toLowerCase() === 'kikos');
+        dropdownOk = (rowStatus === 'resolved' || rowStatus === 'Resolved in scene') && !r.resolved_collab && (r.resolved_by === 5 || String(r.resolved_by_name || '').toLowerCase() === 'kikos');
       } else {
         dropdownOk = rowStatus === statusFilter;
       }
       if (!dropdownOk) return false;
-      if (statusFilter === 'approved_st' || statusFilter === 'Approved: Mike or Kikos' || statusFilter === 'unassigned_resolver' || statusFilter === 'resolved_mike' || statusFilter === 'resolved_kikos') {
+      if (statusFilter === 'approved_st' || statusFilter === 'Approved: Mike or Kikos' || statusFilter === 'unassigned_resolver' || statusFilter === 'resolved_mike' || statusFilter === 'resolved_kikos' || statusFilter === 'resolved_collab') {
         // Do not hide when explicitly filtering for Storyteller approvals or resolutions
       } else if (hideStatus[rowStatus]) {
         return false;
@@ -1166,6 +1168,7 @@ export default function AdminDowntimesTab({ characters = [] }) {
         gm_notes: r.gm_notes || '',
         gm_resolution: r.gm_resolution || '',
         resolved_by: r.resolved_by ?? '',
+        resolved_collab: !!r.resolved_collab,
         resolution_images: images,
         resolution_image_url: r.resolution_image_url || '',
         resolution_image_name: r.resolution_image_name || '',
@@ -1195,6 +1198,7 @@ export default function AdminDowntimesTab({ characters = [] }) {
     if (patch.gm_notes !== undefined) updBuf(id, 'gm_notes', patch.gm_notes);
     if (patch.gm_resolution !== undefined) updBuf(id, 'gm_resolution', patch.gm_resolution);
     if (patch.resolved_by !== undefined) updBuf(id, 'resolved_by', patch.resolved_by);
+    if (patch.resolved_collab !== undefined) updBuf(id, 'resolved_collab', patch.resolved_collab);
     if (patch.scene_id !== undefined) updBuf(id, 'scene_id', patch.scene_id);
     if (patch.scene_title !== undefined) updBuf(id, 'scene_title', patch.scene_title);
     if (patch.resolution_images !== undefined) updBuf(id, 'resolution_images', patch.resolution_images);
@@ -1212,6 +1216,7 @@ export default function AdminDowntimesTab({ characters = [] }) {
         resolved_by: merged.resolved_by !== undefined && merged.resolved_by !== ''
           ? Number(merged.resolved_by)
           : (merged.resolved_by === '' ? null : undefined),
+        resolved_collab: !!merged.resolved_collab,
         scene_id: merged.scene_id !== undefined ? merged.scene_id : (patch.scene_id !== undefined ? patch.scene_id : undefined),
         scene_title: merged.scene_title !== undefined ? merged.scene_title : (patch.scene_title !== undefined ? patch.scene_title : undefined),
         resolution_images: merged.resolution_images,
@@ -1798,6 +1803,7 @@ export default function AdminDowntimesTab({ characters = [] }) {
               <option value="unassigned_resolver">Resolved: Unassigned Resolver</option>
               <option value="resolved_mike">Resolved: Mike</option>
               <option value="resolved_kikos">Resolved: Kikos</option>
+              <option value="resolved_collab">Resolved: Mike &amp; Kikos</option>
               {STATUS.map(s => <option key={s} value={s}>{`Only ${s}`}</option>)}
             </select>
           </label>
@@ -1850,8 +1856,9 @@ export default function AdminDowntimesTab({ characters = [] }) {
           });
           const stApprovedCount = (counts['Approved: Kikos'] || 0) + (counts['Approved: Mike'] || 0);
           const unassignedResolverCount = rows.filter(r => (r.status === 'resolved' || r.status === 'Resolved in scene') && !r.resolved_by).length;
-          const resolvedMikeCount = rows.filter(r => (r.status === 'resolved' || r.status === 'Resolved in scene') && (r.resolved_by === 3 || String(r.resolved_by_name || '').toLowerCase() === 'mike')).length;
-          const resolvedKikosCount = rows.filter(r => (r.status === 'resolved' || r.status === 'Resolved in scene') && (r.resolved_by === 5 || String(r.resolved_by_name || '').toLowerCase() === 'kikos')).length;
+          const resolvedMikeCount = rows.filter(r => (r.status === 'resolved' || r.status === 'Resolved in scene') && !r.resolved_collab && (r.resolved_by === 3 || String(r.resolved_by_name || '').toLowerCase() === 'mike')).length;
+          const resolvedCollabCount = rows.filter(r => (r.status === 'resolved' || r.status === 'Resolved in scene') && r.resolved_collab).length;
+          const resolvedKikosCount = rows.filter(r => (r.status === 'resolved' || r.status === 'Resolved in scene') && !r.resolved_collab && (r.resolved_by === 5 || String(r.resolved_by_name || '').toLowerCase() === 'kikos')).length;
           const QUICK_FILTERS = [
             { label: 'All', value: 'all', color: 'var(--text-secondary)', bg: 'var(--glass-inset)' },
             { label: 'Submitted', value: 'submitted', color: '#9d7cff', bg: 'rgba(157,124,255,0.12)' },
@@ -1864,6 +1871,7 @@ export default function AdminDowntimesTab({ characters = [] }) {
             { label: 'Unassigned Resolver', value: 'unassigned_resolver', color: '#f59e0b', bg: 'rgba(245,158,11,0.14)', customCount: unassignedResolverCount },
             { label: 'Resolved: Mike', value: 'resolved_mike', color: '#38bdf8', bg: 'rgba(56,189,248,0.14)', customCount: resolvedMikeCount },
             { label: 'Resolved: Kikos', value: 'resolved_kikos', color: '#34d399', bg: 'rgba(52,211,153,0.14)', customCount: resolvedKikosCount },
+            { label: 'Resolved: Mike & Kikos', value: 'resolved_collab', color: '#a78bfa', bg: 'rgba(167,139,250,0.14)', customCount: resolvedCollabCount },
             { label: 'Scene Done', value: 'Resolved in scene', color: '#4da6ff', bg: 'rgba(77,166,255,0.08)' },
             { label: 'Rejected', value: 'rejected', color: '#ff5252', bg: 'rgba(255,82,82,0.1)' },
           ];
@@ -3153,10 +3161,14 @@ function DowntimeEditorRow({
               <span>Resolved By</span>
               <select
                 className={styles.select}
-                value={b.resolved_by ?? ''}
-                onChange={(e) => onUpdate(r.id, 'resolved_by', e.target.value)}
+                value={b.resolved_collab ? 'collab' : (b.resolved_by ?? '')}
+                onChange={(e) => {
+                  onUpdate(r.id, 'resolved_collab', e.target.value === 'collab');
+                  onUpdate(r.id, 'resolved_by', e.target.value === 'collab' ? '' : e.target.value);
+                }}
               >
                 <option value="">Auto: Current Storyteller</option>
+                <option value="collab">Mike &amp; Kikos (together)</option>
                 {adminsList.map(a => (
                   <option key={a.id} value={a.id}>{a.display_name}</option>
                 ))}

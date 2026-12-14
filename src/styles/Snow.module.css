@@ -1,0 +1,195 @@
+/* Snowfall + the snow-clearing game (components/Snowfall.jsx, snowArt.jsx; the game window has SnowGame.module.css).
+   Everything here is CSS or inline SVG: no image files. */
+
+/* ── Golden snowflake: small and pale; the button falls, the crystal sways and turns ── */
+.golden {
+  position: fixed;
+  top: -48px;
+  z-index: 9997; /* above the game window: golden flakes fall over it too */
+  width: 40px;
+  height: 40px;
+  padding: 7px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #f3d98b;
+  opacity: 0.9;
+  cursor: pointer;
+  animation: goldFall 18s linear forwards;
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+}
+.golden:hover { color: #ffe9a8; opacity: 1; }
+.golden:focus-visible { outline: 2px solid #f3d98b; outline-offset: 2px; }
+.goldenInner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 0 3px rgba(255, 214, 120, 0.7));
+  animation: goldSway 2.8s ease-in-out infinite alternate, twinkle 1.6s ease-in-out infinite alternate;
+}
+.goldenInner svg { display: block; animation: spin 9s linear infinite; }
+@keyframes goldFall { to { transform: translateY(calc(100vh + 100px)); } }
+@keyframes goldSway { from { transform: translateX(-14px); } to { transform: translateX(14px); } }
+@keyframes twinkle { from { opacity: 0.7; } to { opacity: 1; } }
+
+/* ── The vampire snowplow (faces right; flip with scaleX(-1)) ── */
+.plow {
+  position: relative;
+  width: 84px;
+  height: 50px;
+  pointer-events: none;
+}
+.plowBob { position: absolute; inset: 0; animation: bob 0.32s ease-in-out infinite alternate; }
+@keyframes bob { to { transform: translateY(-1.5px); } }
+.plowBody {
+  position: absolute; left: 10px; bottom: 9px; width: 56px; height: 20px;
+  /* Gangrel (the Prince's clan): mud and moss, not Ventrue black and gold */
+  background: linear-gradient(#5b4a32, #3a2e1f);
+  border: 1px solid #2f3b22;
+  border-radius: 5px 12px 4px 4px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25);
+}
+.plowBody::after { /* three claw scratches */
+  content: ''; position: absolute; left: 18px; top: 3px; width: 14px; height: 12px; opacity: 0.85;
+  background: repeating-linear-gradient(115deg, transparent 0 3px, #e8dcc4 3px 4.5px);
+  clip-path: polygon(10% 0, 100% 0, 90% 100%, 0 100%);
+}
+.plowCab {
+  position: absolute; left: 16px; bottom: 28px; width: 28px; height: 16px;
+  border: 2px solid #4a5a33; border-bottom: 0; border-radius: 7px 7px 0 0;
+  background: rgba(170, 215, 255, 0.22);
+}
+.blade {
+  position: absolute; right: 0; bottom: 2px; width: 14px; height: 27px;
+  background: linear-gradient(90deg, #8d8d8d, #e6e6e6);
+  border-radius: 2px 9px 2px 2px;
+  transform: skewY(-14deg);
+}
+.wheel {
+  position: absolute; bottom: 0; width: 15px; height: 15px; border-radius: 50%;
+  background: #1d1d1d; border: 3px solid #4a4a4a; box-sizing: border-box;
+  border-top-color: #9a9a9a;
+  animation: spin 0.5s linear infinite;
+}
+.wheel:first-of-type { left: 14px; }
+.wheel:last-of-type { left: 46px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* the driver: the Prince as he looks in game. Grey vampire make-up with smoky
+   eyes, dark swept-back hair, short dark beard, dark denim jacket over black,
+   a small gold crown. Doodle scale: a dozen pixels of face. */
+.collar { /* denim jacket shoulders, open over a black shirt */
+  position: absolute; left: 21px; bottom: 28px; width: 20px; height: 9px; border-radius: 6px 6px 0 0;
+  background: linear-gradient(90deg, #2f4166 0 38%, #0e0e0e 38% 62%, #2f4166 62%);
+  box-shadow: inset 0 1px 0 #5a6f96;
+}
+.head {
+  position: absolute; left: 24px; bottom: 32px; width: 13px; height: 14px; border-radius: 50% 50% 45% 45%;
+  background:
+    radial-gradient(ellipse 2.2px 1.6px at 31% 46%, #15131a 50%, rgba(60, 56, 70, 0.7) 75%, transparent),
+    radial-gradient(ellipse 2.2px 1.6px at 69% 46%, #15131a 50%, rgba(60, 56, 70, 0.7) 75%, transparent),
+    #c3c8cc;
+}
+.head::before { /* dark hair, swept up and back */
+  content: ''; position: absolute; left: 0; right: -1px; top: -3px; height: 5px; background: #141210;
+  border-radius: 6px 9px 0 2px; clip-path: polygon(0 0, 100% 0, 100% 70%, 85% 100%, 15% 100%, 0 80%);
+}
+.head::after { /* short dark beard along the jaw */
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: #1f1a17;
+  clip-path: polygon(0 0, 22% 30%, 78% 30%, 100% 0, 92% 70%, 50% 100%, 8% 70%);
+  border-radius: 0 0 45% 45%;
+}
+.hat { /* the crown */
+  position: absolute; left: 27px; bottom: 45px; width: 9px; height: 6px; background: #e0b43a;
+  clip-path: polygon(0 100%, 0 20%, 25% 60%, 50% 0, 75% 60%, 100% 20%, 100% 100%);
+}
+.pom { /* a ruby on the crown */
+  position: absolute; left: 30.5px; bottom: 45.5px; width: 2px; height: 2px; border-radius: 50%; background: #b3001b;
+}
+.screenPlow {
+  position: fixed; left: 0; bottom: 0; z-index: 9991;
+  display: none; will-change: transform;
+}
+
+/* the animated tool (Blood Sorcery auto-clean) gliding along the pile */
+.worker {
+  position: fixed; left: 0; bottom: 6px; z-index: 9991; width: 44px; height: 44px;
+  display: none; pointer-events: none; will-change: transform;
+}
+.worker svg {
+  width: 100%; height: 100%; display: block; transform-origin: 30% 85%;
+  filter: drop-shadow(0 0 5px rgba(210, 20, 45, 0.85)) drop-shadow(0 0 12px rgba(150, 0, 20, 0.5));
+  animation: sweepSwing 0.42s ease-in-out infinite alternate;
+}
+@keyframes sweepSwing { from { transform: rotate(-16deg); } to { transform: rotate(10deg); } }
+
+/* the corner chip: a round tool button, a pill HUD while shoveling */
+.chip {
+  position: fixed; right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); z-index: 9994;
+  display: flex; align-items: center; gap: 6px;
+  height: 46px; padding: 4px; border-radius: 999px;
+  background: rgba(12, 20, 36, 0.86); border: 1px solid rgba(190, 220, 255, 0.3);
+  color: #e9f1ff; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  font-variant-numeric: tabular-nums;
+}
+.chipTool {
+  width: 38px; height: 38px; border-radius: 50%; border: 0; padding: 5px; cursor: pointer;
+  background: radial-gradient(circle at 35% 30%, #2a3e5f, #142036); color: inherit;
+}
+.chipTool svg { width: 100%; height: 100%; display: block; }
+.chipTool:focus-visible, .chipBtn:focus-visible { outline: 2px solid #f3d98b; }
+.chipBtn {
+  width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
+  background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.14); color: inherit;
+}
+.chipBtn :global(.material-symbols-outlined) { font-size: 19px; }
+.chipBtn:hover, .chipTool:hover { filter: brightness(1.2); }
+.chipOn { color: #ff6b7d; border-color: rgba(255, 80, 100, 0.55); box-shadow: 0 0 10px rgba(210, 20, 45, 0.45); }
+
+/* ── Golden-flake toast (doodle style, like the game window) ── */
+.toast {
+  position: fixed; left: 50%; bottom: calc(max(12px, env(safe-area-inset-bottom)) + 60px); z-index: 9998;
+  max-width: calc(100vw - 32px); padding: 8px 16px; transform: translateX(-50%) rotate(-1deg);
+  font-family: 'Patrick Hand', 'Comic Relief', 'Comic Sans MS', sans-serif; /* see SnowGame.module.css --hand */ font-size: 19px; color: #1e1b2e; text-align: center;
+  background: #ffd23f; border: 3px solid #1e1b2e; border-radius: 16px 10px 18px 9px / 10px 18px 9px 16px;
+  box-shadow: 4px 4px 0 #1e1b2e;
+  animation: toastIn 0.3s cubic-bezier(0.3, 1.6, 0.6, 1), toastOut 0.4s ease-in 3.4s forwards;
+  pointer-events: none;
+}
+@keyframes toastIn { from { transform: translateX(-50%) scale(0.6); opacity: 0; } }
+@keyframes toastOut { to { opacity: 0; transform: translateX(-50%) translateY(10px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .plowBob, .wheel { animation: none; }
+}
+
+/* the red (Hunter) snowflake: a gamble, so it looks like a warning */
+.red { color: #ff4d5e; }
+.red:hover { color: #ff7a86; }
+.red .goldenInner { filter: drop-shadow(0 0 4px rgba(255, 40, 60, 0.85)); }
+
+/* Κυνήγι Καλικαντζάρων: a goblin runs across the screen (Snowfall.jsx) */
+.goblin {
+  position: fixed;
+  left: -64px;
+  z-index: 9997;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  animation: goblinRun 5.5s linear forwards, goblinHop 0.35s ease-in-out infinite alternate;
+}
+.goblin svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.4)); }
+.goblinBack { left: auto; right: -64px; animation-name: goblinRunBack, goblinHop; }
+.goblinBack svg { transform: scaleX(-1); }
+.goblin:focus-visible { outline: 2px dashed #ffd23f; outline-offset: 2px; }
+@keyframes goblinRun { to { left: calc(100vw + 64px); } }
+@keyframes goblinRunBack { to { right: calc(100vw + 64px); } }
+@keyframes goblinHop { to { margin-top: -10px; } }
+@media (prefers-reduced-motion: reduce) {
+  .goblin { animation: goblinRun 9s linear forwards; }
+  .goblinBack { animation-name: goblinRunBack; }
+}

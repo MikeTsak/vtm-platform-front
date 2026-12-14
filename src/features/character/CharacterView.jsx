@@ -30,6 +30,7 @@ import DisciplinesDisplaySection from './DisciplinesDisplaySection';
 import RitualsDisplaySection from './RitualsDisplaySection';
 import MeritsBackgroundsSection from './MeritsBackgroundsSection';
 import Avatar from '../../components/Avatar';
+import SnowChampionBadge from '../../components/SnowChampionBadge';
 import MeritsFlawsDisplay from './MeritsFlawsDisplay';
 import CategoryIcon from './CategoryIcon';
 import { Skeleton } from 'boneyard-js/react';
@@ -1552,6 +1553,7 @@ export default function CharacterView({
               </div>
               <div className={styles.mobileHeaderMeta}>
                 <h1 className={styles.mobileHeaderName}>{ch.name}</h1>
+                {!adminNPCId && <SnowChampionBadge charId={ch.id} />}
                 <span className={styles.mobileHeaderSub} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
                   <span>{ch.clan}</span>
                   {sheet?.blood_potency !== undefined && (
@@ -1672,6 +1674,7 @@ export default function CharacterView({
                       <span>Gen {sheet.generation}</span>
                     </>
                   ) : null}
+                  {!adminNPCId && <SnowChampionBadge charId={ch.id} />}
                 </p>
               </div>
             </div>

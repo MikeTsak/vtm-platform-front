@@ -109,7 +109,7 @@ export default function Nav() {
     staleTime: 60000,
   });
   const feedingTodo = feeding?.enabled && !feeding.noCharacter
-    ? (!feeding.fed && feeding.huntingOpen ? 1 : 0) + (feeding.ghoulsUnfed || 0)
+    ? (!feeding.fed ? 1 : 0) + (feeding.ghoulsUnfed || 0)
     : 0;
 
   const [openMobileDropdown, setOpenMobileDropdown] = useState(null);

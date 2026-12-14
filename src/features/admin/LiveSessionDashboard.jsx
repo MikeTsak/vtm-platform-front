@@ -461,6 +461,11 @@ export default function LiveSessionDashboard({ initialSessionId, character } = {
     }));
   };
 
+  // ST clears a power a player left running (same endpoint the player uses; staff may toggle any character).
+  const endPower = (charId, rp) => api.post(`/live-session/${sessionId}/powers`, {
+    characterId: charId, powerId: rp.id, discipline: rp.disc, name: rp.name, level: rp.level, active: false,
+  }).catch(() => {}); // the server's refresh_session nudge reloads the dashboard
+
   const restoreWillpower = () => {
     // Start of session: recover Superficial WP = higher of Composure or Resolve.
     Promise.all(players.map(p => {
@@ -749,6 +754,7 @@ export default function LiveSessionDashboard({ initialSessionId, character } = {
               const degeneration = trackers.degeneration;
               const compulsion = sheet.compulsion || null;
               const effects = session?.metadata?.activeEffects?.[charId] || [];
+              const runningPowers = session?.metadata?.runningPowers?.[charId] || [];
               const dmg = dmgState[charId] || { amount: '', type: 'superficial', halve: true };
               const eff = effState[charId] || { label: '', mod: '', soak: '' };
 
@@ -826,6 +832,18 @@ export default function LiveSessionDashboard({ initialSessionId, character } = {
                     </select>
                   </div>
 
+                  <div className={styles.powerStrip}>
+                    <span className={styles.powerStripLabel}>Active powers</span>
+                    {runningPowers.length === 0 && <span className={styles.powerStripNone}>none</span>}
+                    {runningPowers.map(rp => (
+                      <span key={rp.id} className={styles.powerChip} title={`${rp.disc} level ${rp.level}`}>
+                        <span className="material-symbols-outlined">bolt</span>
+                        {rp.disc ? `${rp.disc}: ` : ''}{rp.name}
+                        {session?.status !== 'ended' && <button onClick={() => endPower(charId, rp)} title="End this power">&times;</button>}
+                      </span>
+                    ))}
+                  </div>
+
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginBottom: '0.5rem' }}>
                     <StatusBar label="Health"    max={hp.max} sup={hp.sup} agg={hp.agg} onAdjust={(t, d) => adjustPlayer(charId, t === 'sup' ? { healthSupDelta: d } : { healthAggDelta: d })} />
                     <StatusBar label="Willpower" max={wp.max} sup={wp.sup} agg={wp.agg} onAdjust={(t, d) => adjustPlayer(charId, t === 'sup' ? { wpSupDelta: d }     : { wpAggDelta: d })} />
@@ -874,6 +892,12 @@ export default function LiveSessionDashboard({ initialSessionId, character } = {
                     </div>
                   </div>
 
+                  <details className={styles.drawer}>
+                    <summary>
+                      <span className="material-symbols-outlined">heart_broken</span>
+                      Damage &amp; Effects
+                      {effects.length > 0 && <span className={styles.drawerCount}>{effects.length}</span>}
+                    </summary>
                   {/* Apply damage: halves Superficial, rolls over to Aggravated */}
                   <div className={styles.dmgRow}>
                     <span className={styles.dmgLabel}>Damage</span>
@@ -928,6 +952,14 @@ export default function LiveSessionDashboard({ initialSessionId, character } = {
                     <button className={styles.btnOutline} style={{ padding: '0.2rem 0.45rem', fontSize: '0.7rem' }} disabled={!eff.label?.trim()} onClick={() => addEffect(charId)}>+</button>
                   </div>
 
+                  </details>
+
+                  <details className={styles.drawer}>
+                    <summary>
+                      <span className="material-symbols-outlined">water_drop</span>
+                      Blood &amp; Disciplines
+                      {discs.length > 0 && <span className={styles.drawerCount}>{discs.length}</span>}
+                    </summary>
                   <div className={styles.derivedStrip}>
                     <span title="Bane Severity">Bane {bpStats.baneSeverity}</span>
                     <span title="Blood Surge bonus dice">Surge +{bpStats.surgeBonus}</span>
@@ -946,6 +978,7 @@ export default function LiveSessionDashboard({ initialSessionId, character } = {
                       ))}
                     </div>
                   )}
+                  </details>
 
                   {cref && (
                     <details className={styles.baneBox}>
@@ -967,21 +1000,21 @@ export default function LiveSessionDashboard({ initialSessionId, character } = {
                   )}
 
                   {ingrainedFlaw && (
-                    <div style={{
+                    <details className={styles.drawer} style={{
                       margin: '0.4rem 0',
                       padding: '0.4rem 0.6rem',
                       borderRadius: '6px',
                       background: ingrainedFlaw.active ? 'rgba(239, 68, 68, 0.12)' : 'rgba(156, 163, 175, 0.08)',
                       border: ingrainedFlaw.active ? '1px solid rgba(239, 68, 68, 0.4)' : '1px solid rgba(156, 163, 175, 0.2)',
                     }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
+                      <summary style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2px' }}>
                         <span style={{ fontSize: '0.72rem', fontWeight: 'bold', color: ingrainedFlaw.active ? 'var(--danger)' : 'var(--text-muted)' }}>
                           Flaw: {ingrainedFlaw.flaw_name} ({ingrainedFlaw.discipline})
                         </span>
                         <span style={{ fontSize: '0.65rem', color: ingrainedFlaw.active ? '#4ade80' : 'var(--text-muted)', fontWeight: 600 }}>
                           {ingrainedFlaw.active ? 'ACTIVE' : 'INACTIVE'}
                         </span>
-                      </div>
+                      </summary>
                       <p style={{ margin: 0, fontSize: '0.68rem', color: 'var(--on-surface)', lineHeight: 1.35 }}>
                         {INGRAINED_DISCIPLINE_FLAWS[ingrainedFlaw.discipline]?.description || ''}
                       </p>
@@ -990,7 +1023,7 @@ export default function LiveSessionDashboard({ initialSessionId, character } = {
                           Effective Humanity: {Math.max(0, humanity - 3)} (Blush, Social, Appearance)
                         </div>
                       )}
-                    </div>
+                    </details>
                   )}
 
                   <div className={styles.quickActions}>

@@ -583,7 +583,7 @@ export default function AdminFeedingTab() {
     }
   }, [notify]);
 
-  const huntingIn = useCountdown(data?.stats?.huntingOpen ? data.stats.huntingClosesAt : null);
+  const resetIn = useCountdown(data?.stats?.huntsResetAt);
   const upkeepIn = useCountdown(data?.stats?.nextUpkeepAt);
   const openingIn = useCountdown(data?.stats?.nextOpening ? `${data.stats.nextOpening}T00:00:00` : null);
 
@@ -720,9 +720,7 @@ export default function AdminFeedingTab() {
       {/* ── Countdowns (current cycle) ── */}
       {isCurrent && (
         <div className={styles.strip}>
-          <Kpi label="Hunting" value={stats.huntingOpen ? `closes in ${huntingIn}` : 'Closed'}
-            sub={`${formatAthensDate(status.cycleStart || thisCycle?.opening_date)} to ${formatAthensDate(status.cycleEnd || thisCycle?.closing_date)}`}
-            color={stats.huntingOpen ? 'var(--color-success, #00e676)' : '#ff8a8a'} />
+          {stats.huntsResetAt && <Kpi label="Hunts reset" value={`in ${resetIn}`} sub={formatAthensDateTime(stats.huntsResetAt)} color="var(--color-success, #00e676)" />}
           {stats.nextOpening && <Kpi label="Next cycle opens" value={`in ${openingIn}`} sub={formatAthensDate(stats.nextOpening)} color="#7ecfff" />}
           {stats.nextUpkeepAt && <Kpi label="Ghoul upkeep" value={`in ${upkeepIn}`} sub={formatAthensDateTime(stats.nextUpkeepAt)} color="#ffb347" />}
         </div>

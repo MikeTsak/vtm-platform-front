@@ -52,7 +52,7 @@ function FeedingGateInner({ status, children }) {
         </div>
         <Link to="/feeding" className={styles.btnGhost}>Go hunt</Link>
       </div>
-      {open && status.huntingOpen && createPortal(<GoHunt status={status} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<GoHunt status={status} onClose={() => setOpen(false)} />, document.body)}
     </>
   );
 }

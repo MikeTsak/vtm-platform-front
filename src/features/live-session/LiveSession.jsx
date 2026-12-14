@@ -243,7 +243,11 @@ export default function LiveSession({ preview = null }) {
   const [activeDisc, setActiveDisc] = useState(null);
   const [hiddenRollsActive, setHiddenRollsActive] = useState(false);
   const [expandedPower, setExpandedPower] = useState(null);
+  // Running powers live on the server (session.metadata.runningPowers) so a reload or a
+  // dropped phone tab doesn't switch them off; local state is just the synced copy.
   const [runningPowers, setRunningPowers] = useState([]);
+  const serverPowersKey = JSON.stringify(session?.metadata?.runningPowers?.[character?.id] || []);
+  useEffect(() => { setRunningPowers(JSON.parse(serverPowersKey)); }, [serverPowersKey]);
 
   const bpStats = useMemo(() => getBloodPotencyStats(trackers?.bloodPotency ?? 1), [trackers?.bloodPotency]);
 
@@ -993,11 +997,26 @@ export default function LiveSession({ preview = null }) {
     setWpIgnoreImpair(false);
   };
 
+  // Save the toggle on the server and adopt its list; if that fails keep playing on the local copy.
+  const syncRunningPower = async (power, discName, active) => {
+    try {
+      const { data } = await api.post(`/live-session/${sessionId}/powers`, {
+        characterId: character?.id, powerId: power.id, discipline: discName, name: power.name, level: power.level, active,
+      });
+      setRunningPowers(data.powers);
+    } catch (e) {
+      setRunningPowers(prev => {
+        const rest = prev.filter(rp => rp.id !== power.id);
+        return active ? [...rest, { id: power.id, level: power.level, disc: discName, name: power.name }] : rest;
+      });
+    }
+  };
+
   const handleDisciplineActivate = async (power, discName) => {
     const isActive = runningPowers.some(rp => rp.id === power.id);
 
     if (isActive) {
-      setRunningPowers(prev => prev.filter(rp => rp.id !== power.id));
+      await syncRunningPower(power, discName, false);
       await pushRoll('discipline_deactivation', {
         characterId: character?.id, roll_type: 'discipline_deactivation',
         note: `Deactivated: ${discName} • ${power.name}`,
@@ -1008,7 +1027,7 @@ export default function LiveSession({ preview = null }) {
       return;
     }
 
-    setRunningPowers(prev => [...prev, { id: power.id, level: power.level, disc: discName, name: power.name }]);
+    await syncRunningPower(power, discName, true);
     setExpandedPower(null);
     setMobileTab('action');
     setIsRolling(true);

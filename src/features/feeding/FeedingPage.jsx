@@ -403,10 +403,10 @@ function Picker({ status }) {
       ) : (
         <p className={styles.subtitle}>
           {huntsLeft === 0
-            ? `You have hunted ${status.huntsMax} times this cycle. Only your Herd can feed you until the next cycle.`
+            ? `You have hunted ${status.huntsMax} times since the last event. Only your Herd can feed you until the next event.`
             : status.fed
               ? `Your downtime actions are unlocked. Hunting again lowers your Hunger further, but every hunt risks the domain's Masquerade. ${huntsLeft} hunt${huntsLeft === 1 ? '' : 's'} left.`
-              : `Feed once this cycle (a hunt or your Herd) to unlock your downtime actions. You may hunt up to ${status.huntsMax} times.`}
+              : `Feed once this cycle (a hunt or your Herd) to unlock your downtime actions. You may hunt up to ${status.huntsMax} times between events.`}
         </p>
       )}
 
@@ -729,17 +729,11 @@ function FeedingPageInner({ status }) {
 
       {status.pending ? (
         <PendingResult status={status} />
-      ) : status.huntingOpen ? (
+      ) : (
         <>
           <Picker status={status} />
           <SafeFeed status={status} />
         </>
-      ) : (
-        <div className={styles.gate}>
-          <p className={styles.subtitle}>
-            Hunting is closed until the next downtime cycle opens.
-          </p>
-        </div>
       )}
 
       <MendPanel status={status} />

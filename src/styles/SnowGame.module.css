@@ -1,0 +1,490 @@
+/* The snow game window (components/SnowGame.jsx): party-game doodle look.
+   Thick ink outlines, flat bright colours, hard offset shadows, hand-drawn
+   corners (uneven border-radius), Patrick Hand. Lazy: loads with the window. */
+.backdrop {
+  --ink: #1e1b2e;
+  --paper: #fffaf0;
+  --sky: #8fd3ff;
+  --sun: #ffd23f;
+  --blood: #e63946;
+  --mint: #7ae582;
+  /* Patrick Hand has no Greek: Comic Relief draws the Greek letters, the same on every device.
+     Never end on `cursive`: iPhones turn that into Snell Roundhand (a fancy script). */
+  --hand: 'Patrick Hand', 'Comic Relief', 'Comic Sans MS', sans-serif;
+  position: fixed; inset: 0; z-index: 9996;
+  display: grid; place-items: center; padding: 12px;
+  background: rgba(20, 12, 50, 0.55);
+  animation: fadeIn 0.18s ease-out;
+}
+@keyframes fadeIn { from { opacity: 0; } }
+
+.window {
+  width: min(1000px, 100%); max-height: calc(100dvh - 24px); overflow: auto; overflow-x: hidden; overscroll-behavior: contain;
+  scrollbar-gutter: stable; /* the scrollbar's room is always kept: no layout jump when it comes and goes */
+  padding: 14px 16px 18px;
+  font-family: var(--hand); font-size: 18px; line-height: 1.2; color: var(--ink);
+  background:
+    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.16) 0 3px, transparent 4px) 0 0 / 46px 46px,
+    linear-gradient(160deg, #6a4cff, #3b1fa8);
+  border: 4px solid var(--ink);
+  border-radius: 28px 18px 32px 16px / 18px 30px 16px 28px;
+  box-shadow: 8px 8px 0 var(--ink);
+  animation: popIn 0.25s cubic-bezier(0.3, 1.5, 0.6, 1);
+  outline: none;
+}
+@keyframes popIn { from { transform: scale(0.85) rotate(-2deg); opacity: 0; } }
+
+.top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.top h2 {
+  flex: 1; margin: 0; font-family: var(--hand); font-weight: 400; font-size: 32px; letter-spacing: 0.5px;
+  color: #fff; -webkit-text-stroke: 1.5px var(--ink); text-shadow: 3px 3px 0 var(--ink);
+}
+.iconBtn {
+  width: 42px; height: 42px; flex: none; display: grid; place-items: center; cursor: pointer;
+  background: var(--paper); color: var(--ink);
+  border: 3px solid var(--ink); border-radius: 14px 10px 14px 9px / 10px 14px 9px 14px;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 0.08s;
+}
+.iconBtn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.iconBtn :global(.material-symbols-outlined) { font-size: 22px; }
+.iconOn { background: var(--blood); color: #fff; }
+.iconBtn:focus-visible, .tabs button:focus-visible, .row:focus-visible, .ball:focus-visible, .away:focus-visible { outline: 3px dashed var(--sun); outline-offset: 3px; }
+
+.ticker {
+  /* wraps instead of cutting off (long jokes on phones); room for two lines so the window does not jump */
+  margin: 0 0 10px; padding: 5px 12px; line-height: 1.3; min-height: calc(2.6em + 10px); display: flex; align-items: center;
+  cursor: pointer;
+  color: #fff; background: rgba(20, 12, 50, 0.45); border: 2px dashed rgba(255, 255, 255, 0.45); border-radius: 12px;
+}
+.ticker span { display: inline-block; animation: tickIn 0.5s ease-out; }
+@keyframes tickIn { from { opacity: 0; transform: translateY(8px); } }
+.paper {
+  margin: 0 0 10px; padding: 10px 14px; background: var(--paper);
+  border: 3px solid var(--ink); border-radius: 18px 12px 20px 10px / 12px 20px 10px 18px;
+  box-shadow: 4px 4px 0 var(--ink);
+}
+.away {
+  display: block; width: 100%; text-align: left; cursor: pointer; font: inherit; color: inherit;
+  background: var(--sun); transform: rotate(-0.6deg);
+}
+.away small { display: block; font-size: 14px; opacity: 0.7; }
+
+.layout { display: grid; grid-template-columns: minmax(400px, 1fr) 1fr; gap: 16px; align-items: start; }
+.left { display: flex; flex-direction: column; align-items: center; gap: 8px; position: sticky; top: 0; }
+
+.counter {
+  width: 100%; text-align: center; padding: 8px 10px 10px; background: var(--paper);
+  border: 3px solid var(--ink); border-radius: 20px 14px 22px 12px / 14px 22px 12px 20px;
+  box-shadow: 4px 4px 0 var(--ink); transform: rotate(-1deg);
+}
+.counter b { display: block; font-weight: 400; font-size: 40px; line-height: 1; font-variant-numeric: tabular-nums; word-break: break-word; }
+.counter span { font-size: 18px; }
+.counter small { display: block; font-size: 17px; color: #5b5675; }
+
+.buff {
+  width: 100%; text-align: center; padding: 6px 10px; color: #fff;
+  border: 3px solid var(--ink); border-radius: 14px 10px 16px 9px; box-shadow: 3px 3px 0 var(--ink);
+  background: var(--blood); animation: wiggle 0.6s ease-in-out infinite alternate;
+}
+.buff span { font-variant-numeric: tabular-nums; }
+.frenzy { background: #ff7b00; }
+.rush { background: #b00020; }
+@keyframes wiggle { from { transform: rotate(-1.5deg); } to { transform: rotate(1.5deg); } }
+
+.stage { --s: min(430px, 92vw); position: relative; overflow: hidden; /* flying snow must never stretch the window (flickering scrollbar) */ width: var(--s); height: var(--s); display: grid; place-items: center; }
+.orbit { position: absolute; inset: 0; pointer-events: none; }
+.ring { position: absolute; inset: 0; animation: ringSpin linear infinite; }
+@keyframes ringSpin { to { transform: rotate(360deg); } }
+/* sits on its ring at angle --a, feet toward the ball */
+.orbiter {
+  position: absolute; left: 50%; top: 50%; width: var(--size); height: var(--size);
+  margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+  transform: rotate(var(--a)) translateY(calc(var(--s) * var(--r) * -1));
+  animation: popHelper 0.4s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+}
+@keyframes popHelper { from { scale: 0; } }
+/* ── helpers at work (Orbit in SnowGame.jsx). Local frame: +Y points at the ball,
+   -Y away from it. ::before / ::after are the snow (or blood, heat) they move. ── */
+.work {
+  position: relative; display: block; width: 100%; height: 100%; transform-origin: 50% 85%;
+  animation-duration: var(--dur); animation-timing-function: ease-in-out; animation-iteration-count: infinite;
+}
+.work svg { display: block; position: relative; z-index: 1; }
+.work::before, .work::after {
+  content: ''; position: absolute; left: 50%; top: 88%; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%; background: #fff; border: 1.5px solid var(--ink); opacity: 0;
+  animation-duration: inherit; animation-delay: inherit; animation-iteration-count: infinite; animation-timing-function: ease-out;
+}
+
+/* Ghoul with a Shovel: stab, lever, fling a clump over the shoulder */
+.k_ghoul .work { animation-name: shovel; }
+.k_ghoul .work::after { animation-name: fling; }
+@keyframes shovel {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  30% { transform: translateY(9px) rotate(-20deg); }
+  45% { transform: translateY(7px) rotate(-28deg); }
+  65% { transform: translateY(-5px) rotate(18deg); }
+  80% { transform: translateY(-1px) rotate(5deg); }
+}
+@keyframes fling {
+  0%, 58% { opacity: 0; transform: translate(0, 0) scale(1); }
+  64% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-18px, -44px) scale(0.45); }
+}
+
+/* Retainers on the Day Shift: broom side to side, kicking snow each way */
+.k_thinblood .work { animation-name: sweep; }
+.k_thinblood .work::before { animation-name: kickL; width: 7px; height: 7px; }
+.k_thinblood .work::after { animation-name: kickR; width: 7px; height: 7px; }
+@keyframes sweep {
+  0%, 100% { transform: rotate(-20deg) translateY(4px); }
+  50% { transform: rotate(20deg) translateY(4px); }
+  25%, 75% { transform: rotate(0) translateY(8px); }
+}
+@keyframes kickL { 0%, 20% { opacity: 0; transform: none; } 28% { opacity: 1; } 50%, 100% { opacity: 0; transform: translate(-20px, -10px) scale(0.4); } }
+@keyframes kickR { 0%, 70% { opacity: 0; transform: none; } 78% { opacity: 1; } 100% { opacity: 0; transform: translate(20px, -10px) scale(0.4); } }
+
+/* Γιαννάκης & the Sewer Crew: pop out of the manhole, drag a snowball down with them */
+.k_warrens .work { animation-name: emerge; }
+.k_warrens .work::after { animation-name: dragDown; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; }
+@keyframes emerge {
+  0%, 100% { transform: translateY(8px) scale(0.55); }
+  22% { transform: translateY(-3px) scale(1.1); }
+  32%, 66% { transform: translateY(0) scale(1); }
+  70% { transform: translateY(2px) scale(1.05, 0.9); }
+  84% { transform: translateY(8px) scale(0.55); }
+}
+@keyframes dragDown {
+  0%, 30% { opacity: 0; transform: translateY(16px); }
+  38% { opacity: 1; transform: translateY(14px); }
+  78% { opacity: 1; transform: translateY(-6px) scale(0.6); }
+  86%, 100% { opacity: 0; transform: translateY(-8px) scale(0.2); }
+}
+
+/* Tremere Thaw Ritual (a random Tremere's): the circle turns, flares, and drips blood on the snow */
+.k_chantry .work { animation-name: ritual; }
+.k_chantry .work svg { animation: spinSlow linear infinite; animation-duration: calc(var(--dur) * 2); }
+.k_chantry .work::before {
+  animation-name: flare; left: 0; top: 0; width: 100%; height: 100%; margin: 0; box-sizing: border-box;
+  background: transparent; border: 3px solid var(--blood);
+}
+.k_chantry .work::after { animation-name: drip; background: var(--blood); width: 7px; height: 9px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; }
+@keyframes ritual { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes spinSlow { to { transform: rotate(360deg); } }
+@keyframes flare { 0% { opacity: 0.9; transform: scale(0.6); } 70%, 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes drip { 0%, 40% { opacity: 0; transform: none; } 50% { opacity: 1; } 90%, 100% { opacity: 0; transform: translateY(26px) scale(0.6); } }
+
+/* The Christmas Box: rattling with packed snow, puffs bursting out of the lid */
+.k_rabble .work { animation-name: rattle; animation-timing-function: linear; }
+.k_rabble .work::before { animation-name: blastA; top: 100%; }
+.k_rabble .work::after { animation-name: blastB; top: 100%; animation-duration: calc(var(--dur) * 1.5); }
+@keyframes rattle {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(1.5px, -1px) rotate(3deg); }
+  50% { transform: translate(-1.5px, 1px); }
+  75% { transform: translate(1px, 1.5px) rotate(-3deg); }
+}
+@keyframes blastA { 0% { opacity: 0; transform: none; } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(22px, -30px) scale(0.35); } }
+@keyframes blastB { 0% { opacity: 0; transform: none; } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(-14px, -34px) scale(0.35); } }
+
+/* «Δώσε χιόνι σε έναν αδελφό»: Άδμητος's camera pans the ball, REC light blinking, chips flying */
+.k_fleet .work { animation-name: pan; }
+.k_fleet .work::before {
+  animation-name: rec; animation-timing-function: steps(1); left: 20%; top: 30%; width: 7px; height: 7px; margin: 0;
+  background: var(--blood); border: 0; z-index: 2;
+}
+.k_fleet .work::after { animation-name: chip; width: 6px; height: 4px; border-radius: 1px; background: #4fc3f7; }
+@keyframes pan {
+  0%, 100% { transform: rotate(-24deg); }
+  40%, 50% { transform: rotate(24deg); }
+}
+@keyframes rec { 0%, 49% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes chip { 0%, 45% { opacity: 0; transform: none; } 55% { opacity: 1; } 100% { opacity: 0; transform: translateY(26px) rotate(180deg); } }
+
+/* ΑΑΔΕ Audit: lift the stamp, SLAM it on the snow, seized snow flies off */
+.k_elysium .work { animation-name: stamp; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.4); }
+.k_elysium .work::before { animation-name: seizedL; top: 100%; }
+.k_elysium .work::after { animation-name: seizedR; top: 100%; }
+@keyframes stamp {
+  0%, 100% { transform: translateY(-8px) rotate(-6deg); }
+  45% { transform: translateY(-12px) rotate(4deg); }
+  58% { transform: translateY(10px) scale(1.05, 0.88); }
+  66% { transform: translateY(8px) scale(1); }
+}
+@keyframes seizedL { 0%, 56% { opacity: 0; transform: none; } 60% { opacity: 1; } 95%, 100% { opacity: 0; transform: translate(-22px, -16px) scale(0.4); } }
+@keyframes seizedR { 0%, 56% { opacity: 0; transform: none; } 60% { opacity: 1; } 95%, 100% { opacity: 0; transform: translate(22px, -16px) scale(0.4); } }
+
+/* production snowing down behind the ball: more snow per second, more flakes */
+.flurry {
+  position: absolute; top: -4%; width: 7px; height: 7px; border-radius: 50%;
+  background: #fff; border: 1.5px solid rgba(30, 27, 46, 0.6);
+  animation: flurry linear infinite;
+}
+@keyframes flurry { to { transform: translateY(calc(var(--s) * 1.02)); opacity: 0.2; } }
+.ball {
+  position: relative; z-index: 1; width: 42%; aspect-ratio: 1; padding: 0; border: 0; background: none; cursor: pointer;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  animation: breathe 2.6s ease-in-out infinite;
+}
+.ball svg { display: block; filter: drop-shadow(6px 6px 0 var(--ink)); transition: transform 0.07s; }
+.ball:hover svg { transform: scale(1.04) rotate(-2deg); }
+.ball:active svg { transform: scale(0.92, 0.88) translateY(6px); }
+.ballRush svg { filter: drop-shadow(6px 6px 0 var(--ink)) drop-shadow(0 0 18px #ff2a4d); }
+@keyframes breathe { 50% { transform: scale(1.025); } }
+.float {
+  position: absolute; pointer-events: none; transform: translate(-50%, -50%);
+  font-size: 26px; color: #fff; -webkit-text-stroke: 1.2px var(--ink); text-shadow: 2px 2px 0 var(--ink); white-space: nowrap;
+  animation: floatUp 0.9s ease-out forwards;
+}
+@keyframes floatUp { to { transform: translate(-50%, -150%); opacity: 0; } }
+.bit {
+  position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; pointer-events: none;
+  background: #fff; border: 2px solid var(--ink); border-radius: 50%;
+  animation: bitFly 0.6s ease-out forwards;
+}
+@keyframes bitFly { to { transform: translate(var(--dx), var(--dy)) scale(0.4); opacity: 0; } }
+.hint { margin: 0; color: #fff; text-shadow: 2px 2px 0 var(--ink); text-align: center; }
+
+.tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.tabs button {
+  flex: 1; padding: 6px 4px; cursor: pointer; font: inherit; font-size: 17px; color: var(--ink);
+  background: #c9bfff; border: 3px solid var(--ink); border-radius: 14px 10px 4px 4px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.tabs .tabOn { background: var(--sun); transform: translateY(-2px); }
+
+.list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.row {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 10px; text-align: left;
+  font: inherit; color: var(--ink); cursor: pointer; background: #e6e2f3;
+  border: 3px solid var(--ink); border-radius: 16px 10px 18px 9px / 10px 18px 9px 16px;
+  box-shadow: 3px 3px 0 var(--ink);
+  transition: transform 0.08s;
+}
+.row:disabled { cursor: default; }
+.rowCan { background: var(--paper); }
+.rowCan:hover { transform: rotate(-0.6deg) scale(1.01); }
+.rowCan:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.row:not(.rowCan) .icon { filter: saturate(0.5); }
+.rowOwned { background: #d7f5dc; }
+.rowLocked { opacity: 0.65; }
+.icon { width: 46px; height: 46px; flex: none; }
+.icon svg { display: block; }
+.rowText { flex: 1; min-width: 0; }
+.rowText b { display: block; font-weight: 400; font-size: 20px; }
+.rowText small { display: block; font-size: 15px; color: #5b5675; }
+.rowText em { display: block; font-style: normal; font-size: 16px; color: #2d6a3e; }
+.owned { font-size: 34px; min-width: 34px; text-align: right; color: #3b1fa8; }
+.inHand { padding: 1px 8px; background: var(--sun); border: 2px solid var(--ink); border-radius: 10px; font-size: 15px; white-space: nowrap; }
+.err {
+  margin: 0 0 8px; padding: 6px 10px; color: #fff; background: var(--blood);
+  border: 3px solid var(--ink); border-radius: 12px;
+}
+
+.boardTitle { margin: 0 0 6px; font-family: var(--hand); font-weight: 400; font-size: 24px; }
+.board { list-style: none; margin: 0; padding: 0; }
+.board li { display: flex; align-items: center; gap: 8px; padding: 3px 0; border-bottom: 2px dashed #d9d3c4; }
+.rank { width: 24px; color: #6a4cff; }
+.boardTool { width: 24px; height: 24px; flex: none; }
+.boardTool svg { width: 100%; height: 100%; display: block; }
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me { color: var(--blood); }
+.mine { margin: 10px 0 0; }
+.hiddenNote { margin: 0 0 8px; padding: 4px 10px; background: #ece6ff; border: 2px dashed #6a4cff; border-radius: 10px; }
+
+
+/* ── mechanics: banners, hunger, breach, upgrades, badges, Diablerie, gifts ── */
+.banners {
+  position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 3; pointer-events: none;
+  display: flex; flex-direction: column; gap: 4px; align-items: stretch; font-size: 15px;
+}
+.banners > * { margin: 0; padding: 3px 8px; }
+.event { background: #2d6a3e; }
+.beast { background: #7a0010; animation-duration: 0.25s; }
+.halt { background: #3a3550; }
+.hunger { display: flex; align-items: center; gap: 4px; color: #fff; text-shadow: 2px 2px 0 var(--ink); }
+.hunger span { margin-right: 4px; }
+.hunger i {
+  width: 14px; height: 18px; display: inline-block; background: rgba(255, 255, 255, 0.25);
+  border: 2px solid var(--ink); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; transform: rotate(180deg);
+}
+.hunger .dropHalf { background: linear-gradient(0deg, transparent 50%, #e63946 50%); }
+.hunger .dropFull { background: #e63946; }
+.print {
+  position: absolute; z-index: 2; width: 44px; height: 44px; margin: -22px 0 0 -22px; display: grid; place-items: center;
+  background: #fff3; border: 3px dashed var(--blood); border-radius: 50%; cursor: pointer; color: var(--ink);
+  transform: rotate(var(--rot)); animation: printIn 0.25s ease-out;
+}
+.print :global(.material-symbols-outlined) { font-size: 28px; }
+@keyframes printIn { from { transform: rotate(var(--rot)) scale(0); } }
+.breachHint {
+  margin: 0; padding: 4px 10px; color: #fff; background: var(--blood);
+  border: 3px solid var(--ink); border-radius: 12px; animation: wiggle 0.3s ease-in-out infinite alternate;
+}
+.present { background: var(--sun); animation: wiggle 0.5s ease-in-out infinite alternate; }
+.owned small { display: block; font-size: 15px; color: var(--blood); text-align: right; }
+
+.upgrades { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.upgrade {
+  display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; font: inherit; font-size: 15px; color: var(--ink);
+  background: #e6e2f3; border: 3px solid var(--ink); border-radius: 14px 9px 14px 9px; box-shadow: 3px 3px 0 var(--ink); cursor: pointer;
+}
+.upgrade:disabled { cursor: default; opacity: 0.75; }
+.upIcon { position: relative; width: 34px; height: 34px; flex: none; }
+.upIcon svg { display: block; }
+.upIcon b {
+  position: absolute; right: -6px; bottom: -6px; padding: 0 3px; font-weight: 400; font-size: 13px;
+  color: #fff; background: var(--blood); border: 2px solid var(--ink); border-radius: 8px;
+}
+.upText { display: flex; flex-direction: column; text-align: left; line-height: 1.05; }
+.upText em { font-style: normal; color: #2d6a3e; }
+
+.badges { list-style: none; margin: 8px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.badges li {
+  display: flex; flex-direction: column; gap: 2px; padding: 6px 8px; opacity: 0.6;
+  background: #eeeaf8; border: 2px dashed #9d97c2; border-radius: 12px;
+}
+.badges li :global(.material-symbols-outlined) { font-size: 22px; color: #6a4cff; }
+.badges b { font-weight: 400; }
+.badges small { font-size: 14px; color: #5b5675; }
+.badges .badgeOn { opacity: 1; background: #fff6cf; border: 3px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.badges .badgeOn :global(.material-symbols-outlined) { color: #d4a000; }
+.diablerie { margin-top: 6px; padding-top: 8px; border-top: 2px dashed #d9d3c4; }
+.diablerie p { margin: 0 0 8px; }
+.bigBtn {
+  padding: 6px 14px; font: inherit; font-size: 19px; color: #fff; cursor: pointer;
+  background: var(--blood); border: 3px solid var(--ink); border-radius: 14px 9px 14px 9px; box-shadow: 3px 3px 0 var(--ink);
+}
+.bigBtn:disabled { background: #9d97c2; cursor: default; }
+.bigBtn:not(:disabled):active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.giftRow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.giftRow select, .giftRow input {
+  flex: 1 1 120px; min-width: 0; padding: 6px 8px; font: inherit; font-size: 17px; color: var(--ink);
+  background: #fff; border: 3px solid var(--ink); border-radius: 10px;
+}
+.paper .board small { color: #5b5675; }
+
+/* late helpers (12-14): mostly the same moves as the early crowd */
+.k_metro .work { animation-name: emerge; }
+.k_metro .work::after { animation-name: dragDown; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; background: #b08d57; }
+.k_kotes .work { animation-name: peck; }
+.k_kotes .work::before { animation-name: kickL; width: 6px; height: 6px; }
+.k_kotes .work::after { animation-name: kickR; width: 6px; height: 6px; }
+@keyframes peck { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(28deg) translateY(4px); } 45% { transform: rotate(0); } 70% { transform: rotate(24deg) translateY(3px); } }
+.k_kallikantzaroi .work { animation-name: rattle; animation-timing-function: linear; }
+.k_kallikantzaroi .work::before { animation-name: blastA; top: 100%; }
+.k_kallikantzaroi .work::after { animation-name: blastB; top: 100%; animation-duration: calc(var(--dur) * 1.5); }
+.k_rumors .work { animation-name: pan; }
+.k_rumors .work::after { animation-name: chip; width: 7px; height: 5px; border-radius: 2px; background: #ffb74d; }
+.k_alter .work { animation-name: pan; }
+.k_alter .work::after { animation-name: chip; width: 6px; height: 4px; border-radius: 1px; background: #e53935; }
+.k_nekropoli .work { animation-name: emerge; }
+.k_nekropoli .work::after { animation-name: fling; }
+.k_triandria .work { animation-name: ritual; }
+.k_triandria .work::after { animation-name: drip; background: var(--blood); width: 7px; height: 9px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; }
+.k_bloodhunt .work { animation-name: rattle; animation-timing-function: linear; }
+.k_bloodhunt .work::before { animation-name: blastA; top: 100%; background: var(--blood); }
+.k_bloodhunt .work::after { animation-name: blastB; top: 100%; background: var(--blood); animation-duration: calc(var(--dur) * 1.5); }
+.k_sun .work { animation-name: sunPulse; }
+.k_sun .work svg { animation: spinSlow linear infinite; animation-duration: calc(var(--dur) * 3); }
+@keyframes sunPulse { 0%, 100% { scale: 1; filter: drop-shadow(0 0 2px #ffd54f); } 50% { scale: 1.12; filter: drop-shadow(0 0 9px #ffb300); } }
+
+.perks { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.perk {
+  width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; column-gap: 8px; text-align: left;
+  padding: 6px 10px; font: inherit; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 12px; cursor: pointer;
+}
+.perk small { grid-column: 2; font-size: 14px; color: #5b5675; }
+.perk em { grid-row: 1 / span 2; grid-column: 3; font-style: normal; color: var(--blood); }
+.perk :global(.material-symbols-outlined) { grid-row: 1 / span 2; color: var(--blood); }
+.perk:disabled { cursor: default; opacity: 0.55; }
+.perkOn, .perkOn:disabled { opacity: 1; background: #ffe3e6; }
+
+/* ── soft tutorial bubbles (tap to close) ── */
+.tip {
+  position: relative; z-index: 4; display: block; padding: 6px 12px; font: inherit; font-size: 18px; line-height: 1.2;
+  color: var(--ink); background: #fffbe6; border: 3px solid var(--ink); border-radius: 14px 10px 16px 9px;
+  box-shadow: 3px 3px 0 var(--ink); cursor: pointer; text-align: center; animation: tipBob 1.2s ease-in-out infinite alternate;
+}
+.tip small { display: block; font-size: 13px; opacity: 0.6; }
+.tip::after { /* the little arrow */
+  content: ''; position: absolute; left: 50%; width: 12px; height: 12px; margin-left: -6px;
+  background: #fffbe6; border: 3px solid var(--ink); border-top: 0; border-left: 0;
+}
+.tipBall { position: absolute; top: 4%; left: 50%; translate: -50% 0; white-space: nowrap; }
+.tipBall::after { bottom: -8px; rotate: 45deg; }
+.tipAway { width: 100%; }
+.tipAway::after { top: -8px; rotate: -135deg; }
+.tipHost { position: relative; }
+.tipRow { margin: 0 auto 10px; max-width: 92%; }
+.tipRow::after { bottom: -8px; rotate: 45deg; }
+@keyframes tipBob { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .tip { animation: none; } }
+
+@media (max-width: 680px) {
+  .backdrop { padding: 0; place-items: stretch; }
+  .window { max-height: 100dvh; border-radius: 0; border-width: 0; box-shadow: none; padding: calc(10px + env(safe-area-inset-top)) 10px calc(16px + env(safe-area-inset-bottom)); }
+  .stage { --s: 78vw; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; }
+  .tabs button { font-size: 17px; } /* the outer ring reaches ~.5 of the stage + an icon: keep it on screen */
+  .top h2 { font-size: 26px; }
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .left { position: static; }
+  .counter b { font-size: 34px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ball, .buff, .window, .ring, .work, .work svg, .flurry, .present, .breachHint { animation: none; }
+  .work::before, .work::after { display: none; }
+  .flurry { display: none; }
+}
+
+/* The snowball's moods (snowDoodles.jsx Snowball, picked in SnowGame.jsx). */
+.sbBlink { transform-box: fill-box; transform-origin: center; animation: sbBlink 4.6s infinite; }
+@keyframes sbBlink { 0%, 93%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+.sbLook { transform: translate(calc(var(--lx, 0) * 5px), calc(var(--ly, 0) * 4px)); transition: transform 0.15s ease-out; }
+.sbSpin { transform-box: fill-box; transform-origin: center; animation: spinSlow 0.9s linear infinite; }
+.sbDrip { animation: sbDrip 1.6s ease-in infinite; }
+@keyframes sbDrip { 0% { opacity: 0; transform: translateY(-6px); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(14px); } }
+.sbSweat { animation: sbSweat 1.3s ease-in infinite; }
+@keyframes sbSweat { 0% { opacity: 0; transform: none; } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(26px); } }
+.sbZ { animation: sbZ 2.4s ease-in-out infinite; }
+@keyframes sbZ { 0% { opacity: 0; transform: translate(0, 10px) scale(0.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(18px, -26px) scale(1.2); } }
+.sbTail { transform-box: fill-box; transform-origin: 10% 0; animation: sbTail 1.8s ease-in-out infinite alternate; }
+@keyframes sbTail { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+.sbJelly { display: block; animation: sbJelly 0.32s ease-out; }
+@keyframes sbJelly { 0% { transform: scale(1); } 30% { transform: scale(1.07, 0.93); } 60% { transform: scale(0.97, 1.04); } 100% { transform: scale(1); } }
+.ballBeast { animation: sbShake 0.22s linear infinite; }
+@keyframes sbShake { 25% { transform: translate(-2px, 1px) rotate(-1.5deg); } 75% { transform: translate(2px, -1px) rotate(1.5deg); } }
+.ballSleepy { animation-duration: 5.5s; }
+.ballFrenzy svg { filter: drop-shadow(6px 6px 0 var(--ink)) drop-shadow(0 0 16px #ffd23f); }
+.combo {
+  position: absolute; z-index: 3; top: 4%; left: 50%; pointer-events: none; white-space: nowrap;
+  font-size: 22px; color: var(--sun); text-shadow: 2px 2px 0 var(--ink); transform: translateX(-50%) rotate(-4deg);
+}
+.comboPop { animation: comboPop 0.18s ease-out; }
+@keyframes comboPop { from { transform: translateX(-50%) rotate(-4deg) scale(1.35); } }
+@media (prefers-reduced-motion: reduce) {
+  .sbJelly, .ballBeast, .sbSpin, .sbTail, .comboPop { animation: none; }
+}
+.setWrap { position: relative; }
+.setMenu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 5; width: min(320px, 80vw);
+  display: grid; gap: 6px; padding: 10px; background: var(--paper, #fffdf5); color: var(--ink);
+  border: 2px solid var(--ink); border-radius: 12px; box-shadow: 4px 4px 0 var(--ink);
+}
+.setRow { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; padding: 4px; border-radius: 8px; }
+.setRow:hover { background: rgba(0, 0, 0, 0.05); }
+.setRow input { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--blood); }
+.setRow small { display: block; font-size: 13px; opacity: 0.7; line-height: 1.2; }
+
+/* Live event strip and the city goal (SnowGame.jsx) */
+.liveStrip { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; padding: 8px 12px; background: #ffe066; }
+.liveStrip :global(.material-symbols-outlined) { font-size: 28px; color: var(--blood); }
+.liveStrip small { opacity: 0.7; white-space: nowrap; }
+.goal { display: grid; gap: 6px; margin: 0 0 10px; padding: 10px 14px; }
+.goal > small { font-size: 14px; opacity: 0.75; }
+.goalHead { display: flex; align-items: center; gap: 8px; }
+.goalHead small { margin-left: auto; opacity: 0.7; }
+.goalBar { height: 16px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; overflow: hidden; }
+.goalBar i { display: block; height: 100%; background: repeating-linear-gradient(45deg, #4dabf7 0 10px, #74c0fc 10px 20px); transition: width 0.6s ease; }

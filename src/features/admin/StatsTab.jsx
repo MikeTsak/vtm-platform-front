@@ -35,10 +35,12 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 
-export default function StatsTab() {
+// Admin > Snow reuses this page for the snow season: its endpoint returns the
+// same cards, has no period (the season is the period) and its own title.
+export default function StatsTab({ endpoint = '/admin/stats', defaultTitle = 'Athens Through Time', seasonal = false, onData, theme }) {
   const [preset, setPreset] = useState('30');
   const [custom, setCustom] = useState({ from: daysBack(29), to: today() });
-  const [title, setTitle] = useState('Athens Through Time');
+  const [title, setTitle] = useState(defaultTitle);
   const [shape, setShape] = useState('wide');
   const [off, setOff] = useState(() => new Set()); // unticked card ids; new cards start ticked
   const [data, setData] = useState(null);
@@ -58,18 +60,18 @@ export default function StatsTab() {
     const c = cycles.find((x) => `c:${x.from}` === preset);
     return c ? { from: c.from, to: c.to || today(), label: c.label } : { from: '', to: '', label: 'All time' };
   }, [preset, custom, cycles]);
-  const periodLabel = [range.label, range.from && range.to ? `${longDay(range.from)} – ${longDay(range.to)}` : null].filter(Boolean).join(' · ');
+  const periodLabel = seasonal ? (data?.period_label || '') : [range.label, range.from && range.to ? `${longDay(range.from)} – ${longDay(range.to)}` : null].filter(Boolean).join(' · ');
 
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setError('');
-    api.get('/admin/stats', { params: { from: range.from, to: range.to } })
-      .then(({ data: d }) => { if (!cancelled) setData(d); })
+    api.get(endpoint, { params: seasonal ? {} : { from: range.from, to: range.to } })
+      .then(({ data: d }) => { if (!cancelled) { setData(d); onData?.(d); } })
       .catch((e) => { if (!cancelled) setError(formatApiError(e, 'Could not load the stats')); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
-  }, [range.from, range.to]);
+  }, [endpoint, seasonal, range.from, range.to]); // eslint-disable-line react-hooks/exhaustive-deps -- onData is a callback, not an input
 
   const sections = data?.sections || [];
   const chosen = sections.map((sec) => ({ ...sec, cards: sec.cards.filter((c) => !off.has(c.id)) })).filter((sec) => sec.cards.length);
@@ -156,7 +158,7 @@ export default function StatsTab() {
           <span>Title on the image</span>
           <input className={`${s.input} ${s.titleInput}`} value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder="Leave empty for no title" />
         </label>
-        <label className={s.field}>
+        {!seasonal && <label className={s.field}>
           <span>Period</span>
           <select className={s.select} value={preset} onChange={(e) => setPreset(e.target.value)}>
             <option value="7">Last 7 days</option>
@@ -165,8 +167,8 @@ export default function StatsTab() {
             <option value="all">All time</option>
             <option value="custom">Custom dates</option>
           </select>
-        </label>
-        {preset === 'custom' && (
+        </label>}
+        {!seasonal && preset === 'custom' && (
           <>
             <label className={s.field}><span>From</span><input type="date" className={s.input} value={custom.from} max={custom.to || undefined} onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value }))} /></label>
             <label className={s.field}><span>To</span><input type="date" className={s.input} value={custom.to} min={custom.from || undefined} onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value }))} /></label>
@@ -213,7 +215,7 @@ export default function StatsTab() {
 
       {!data && loading && <div className={s.note}>Counting the nights…</div>}
 
-      <div style={{ opacity: loading && data ? 0.5 : 1, transition: 'opacity 0.2s' }}>
+      <div className={theme ? s[theme] : undefined} style={{ opacity: loading && data ? 0.5 : 1, transition: 'opacity 0.2s' }}>
         {sections.map((sec) => {
           const ticked = sec.cards.filter((c) => !off.has(c.id)).length;
           return (
@@ -254,7 +256,7 @@ export default function StatsTab() {
       </div>
 
       <div className={s.stage} data-stats-stage ref={stageRef} aria-hidden="true">
-        {poster && <Poster shape={poster.shape} title={title.trim()} periodLabel={periodLabel} sections={poster.sections} />}
+        {poster && <Poster theme={theme} shape={poster.shape} title={title.trim()} periodLabel={periodLabel} sections={poster.sections} />}
       </div>
     </div>
   );

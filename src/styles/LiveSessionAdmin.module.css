@@ -647,3 +647,74 @@
 .sourceLink:hover {
   filter: brightness(1.25);
 }
+
+/* ── Player card: collapsible drawers ───────────────────── */
+.drawer {
+  margin-top: 0.5rem;
+  font-size: 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  border-radius: 6px;
+  padding: 0.35rem 0.5rem;
+}
+.drawer > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--text-muted);
+  list-style: none;
+}
+.drawer > summary::-webkit-details-marker { display: none; }
+.drawer > summary::after {
+  content: '\25BE';
+  margin-left: auto;
+  transition: transform 0.15s;
+}
+.drawer:not([open]) > summary::after { transform: rotate(-90deg); }
+.drawer > summary :global(.material-symbols-outlined) { font-size: 0.9rem; }
+.drawerCount {
+  font-size: 0.6rem;
+  color: var(--primary);
+  background: var(--primary-container);
+  border-radius: 999px;
+  padding: 0 0.4rem;
+}
+
+/* ── Player card: running discipline powers ─────────────── */
+.powerStrip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 0.5rem;
+}
+.powerStripLabel {
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.powerStripNone { font-size: 0.65rem; color: var(--text-muted); opacity: 0.6; }
+.powerChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--primary-container);
+  border-radius: 4px;
+  padding: 0.12rem 0.1rem 0.12rem 0.3rem;
+}
+.powerChip :global(.material-symbols-outlined) { font-size: 0.8rem; }
+.powerChip button {
+  background: none;
+  border: none;
+  color: var(--primary);
+  cursor: pointer;
+  font-size: 0.85rem;
+  line-height: 1;
+  padding: 0 0.25rem;
+}

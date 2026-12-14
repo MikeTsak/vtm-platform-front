@@ -28,6 +28,22 @@ function ClanMark({ clan, small }) {
   return <span className={small ? s.clanMarkSm : s.clanMark}><img src={symlogoWhite(clan)} alt="" /></span>;
 }
 
+// A player's avatar (cards that send `user`: Admin > Snow), else the clan logo.
+// Through the API's raw proxy with CORS, so html2canvas can draw it in the export.
+const API = import.meta.env.VITE_API_URL || '/api';
+function Mark({ clan, user, small }) {
+  if (!user) return <ClanMark clan={clan} small={small} />;
+  return (
+    <img
+      className={small ? s.avatarSm : s.avatar}
+      src={`${API}/users/${user}/avatar?size=thumb&raw=1`}
+      crossOrigin="anonymous"
+      alt=""
+      onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = '/img/ATT-logo(1).webp'; }}
+    />
+  );
+}
+
 const Title = ({ children }) => <h3 className={s.cardTitle}>{children}</h3>;
 
 function Hero({ card }) {
@@ -63,7 +79,7 @@ function Award({ card }) {
       <div className={s.awardIcon}><FaGlyph name={card.icon} style={em(1.4)} /></div>
       <div className={s.awardBody}>
         <div className={s.awardTitle}>{card.title}</div>
-        <div className={s.who}><ClanMark clan={card.clan} /><span>{card.name}</span></div>
+        <div className={s.who}><Mark clan={card.clan} user={card.user} /><span>{card.name}</span></div>
         <div className={s.sub}>{card.value}</div>
       </div>
     </>
@@ -78,7 +94,7 @@ function Bars({ card }) {
       <div className={s.bars} role="list">
         {card.items.map((it, i) => (
           <div key={i} className={s.barRow} role="listitem" title={`${txt(it.label)}: ${num(it.value)} ${card.unit || ''}`}>
-            <div className={s.barLabel}><ClanMark clan={it.clan} small /><span>{txt(it.label)}</span></div>
+            <div className={s.barLabel}><Mark clan={it.clan} user={it.user} small /><span>{txt(it.label)}</span></div>
             <div className={s.barTrack}>
               <div className={s.bar} style={{ width: `${(it.value / max) * 82}%` }} />
               <span className={s.barValue}>{num(it.value)}</span>
@@ -189,11 +205,11 @@ function Heatmap({ card }) {
   return (
     <>
       <Title>{card.title}</Title>
-      <div className={s.heat} role="img" aria-label="Messages by weekday and hour, Athens time">
+      <div className={s.heat} role="img" aria-label={`${card.unit || 'Messages'} by weekday and hour, Athens time`}>
         {card.rows.map((day, d) => (
           <React.Fragment key={day}>
             <span className={s.heatRow}>{day}</span>
-            {card.grid[d].map((n, h) => <div key={h} className={s.cell} style={{ background: heat(n, max) }} title={`${day} ${hh(h)}: ${num(n)} messages`} />)}
+            {card.grid[d].map((n, h) => <div key={h} className={s.cell} style={{ background: heat(n, max) }} title={`${day} ${hh(h)}: ${num(n)} ${card.unit || 'messages'}`} />)}
           </React.Fragment>
         ))}
       </div>
@@ -215,7 +231,7 @@ function List({ card }) {
         {card.items.map((it, i) => (
           <li key={i} className={s.listRow}>
             <span className={s.rank}>{i + 1}</span>
-            <span className={s.listName}><ClanMark clan={it.clan} small /><span>{it.name}</span></span>
+            <span className={s.listName}><Mark clan={it.clan} user={it.user} small /><span>{it.name}</span></span>
             <span className={s.listValue}>{it.value}</span>
           </li>
         ))}
@@ -406,10 +422,10 @@ export const thermalReportCss = (sideMm) => `
 `;
 
 /** The exported image: a wide poster of every section given, or a square holding one card. */
-export function Poster({ shape, title, periodLabel, sections }) {
+export function Poster({ shape, title, periodLabel, sections, theme }) {
   const square = shape === 'square';
   return (
-    <div className={`${s.poster} ${square ? s.posterSquare : s.posterWide}`}>
+    <div className={`${s.poster} ${square ? s.posterSquare : s.posterWide} ${theme ? s[theme] : ''}`}>
       <header className={s.posterHead}>
         <div className={s.brand}><img src="/img/ATT-logo(1).webp" alt="" />EREBUS PORTAL</div>
         {title && <h1 className={s.posterTitle}>{title}</h1>}
