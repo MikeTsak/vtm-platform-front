@@ -102,6 +102,12 @@ const GoblinSvg = () => (
 );   // once unlocked, this share of flakes are red (Hunter): a gamble
 const BUFF_TOAST = { frenzy: 'Frenzy! Snow per second x7 for 60 s', rush: 'Blood Rush! Clicks x50 for 12 s' };
 
+// The casino announcement shows once per (Athens) day until dismissed or followed.
+const CASINO_KEY = 'snow_casino_seen';
+const athensDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens' }).format(new Date());
+const readCasinoSeen = () => { try { return localStorage.getItem(CASINO_KEY); } catch { return null; } };
+const markCasinoSeen = () => { try { localStorage.setItem(CASINO_KEY, athensDay()); } catch { /* private mode */ } };
+
 export default function Snowfall() {
   const { enabled } = useSnow();
   const { user } = useContext(AuthCtx);
@@ -115,6 +121,8 @@ export default function Snowfall() {
   const [autoOn, setAutoOn] = useState(() => !readFlag(AUTO_KEY));
   const [muted, setMuted] = useState(() => readFlag(MUTE_KEY));
   const [open, setOpen] = useState(false);
+  const [startTab, setStartTab] = useState(null);
+  const [casinoSeen, setCasinoSeen] = useState(() => readCasinoSeen());
   const [away, setAway] = useState(null);
   const [toast, setToast] = useState(null);      // { key, text }
   const [golden, setGolden] = useState(null);    // { key, left } while one is falling
@@ -220,7 +228,8 @@ export default function Snowfall() {
     }
   }, []);
 
-  const openGame = () => {
+  const openGame = (tab = null) => {
+    setStartTab(typeof tab === 'string' ? tab : null);
     setOpen(true);
     api.get('/snow/me').then(({ data }) => { applyGs(data); if (data.away) setAway(data.away); }).catch(() => {});
   };
@@ -498,6 +507,18 @@ export default function Snowfall() {
 
       {toast && <div key={toast.key} className={`${css.toast} no-print`} role="status">{toast.text}</div>}
 
+      {/* Mike's Casino day: the whole site hears about it (once a day, dismissable) */}
+      {gs?.casino?.open && !open && casinoSeen !== athensDay() && (
+        <div className={`${css.casinoNews} no-print`} role="status">
+          <span className="material-symbols-outlined" aria-hidden="true">casino</span>
+          <span><b>Mike's Casino</b> άνοιξε στην Πάρνηθα! Μόνο απόψε: πόνταρε το χιόνι σου.</span>
+          <button type="button" className={css.casinoGo} onClick={() => { markCasinoSeen(); setCasinoSeen(athensDay()); openGame('casino'); }}>Μπες</button>
+          <button type="button" className={css.casinoX} aria-label="Close" onClick={() => { markCasinoSeen(); setCasinoSeen(athensDay()); }}>
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      )}
+
       {goblin && liveKind === 'goblins' && (
         <button
           key={goblin.key}
@@ -540,6 +561,7 @@ export default function Snowfall() {
             away={away}
             onDismissAway={() => setAway(null)}
             onClose={closeGame}
+            startTab={startTab}
           />
         </Suspense>
       )}

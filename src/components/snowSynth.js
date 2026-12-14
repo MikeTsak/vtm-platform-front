@@ -33,6 +33,11 @@ function make() {
       const t = ac.currentTime;
       [1046.5, 1318.5, 1568].forEach((f, i) => tone(f, t + i * 0.07, 0.5, 0.11));
     },
+    chip() { // a casino chip set down on the felt
+      const t = ac.currentTime;
+      tone(2600, t, 0.04, 0.07, 'triangle');
+      tone(1900, t + 0.025, 0.05, 0.05, 'triangle');
+    },
     jingle() { // caught a golden snowflake: sleigh bells
       const t = ac.currentTime;
       [1318.5, 1568, 1760, 2093, 2637].forEach((f, i) => {

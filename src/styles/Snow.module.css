@@ -193,3 +193,22 @@
   .goblin { animation: goblinRun 9s linear forwards; }
   .goblinBack { animation-name: goblinRunBack; }
 }
+
+/* Mike's Casino day: a gold-on-velvet strip across the top of every page (Snowfall.jsx) */
+.casinoNews {
+  position: fixed; left: 50%; top: calc(max(8px, env(safe-area-inset-top)) + 64px); z-index: 9997; transform: translateX(-50%);
+  width: min(560px, calc(100vw - 16px)); box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  font-family: 'Patrick Hand', 'Comic Relief', 'Comic Sans MS', sans-serif; font-size: 18px; line-height: 1.2; color: #fff7d6;
+  background: radial-gradient(circle at 20% 30%, #0f5132, #0a3a24); border: 3px solid #1e1b2e; border-radius: 14px 10px 16px 9px;
+  box-shadow: inset 0 0 0 2px #d4af37, 4px 4px 0 #1e1b2e; animation: casinoIn 0.5s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+.casinoNews > :global(.material-symbols-outlined) { font-size: 28px; color: #d4af37; }
+.casinoNews b { color: #ffe9f1; text-shadow: 0 0 6px #ff1f6b; }
+.casinoNews span:nth-child(2) { flex: 1; }
+.casinoGo {
+  font: inherit; cursor: pointer; padding: 4px 14px; color: #140d1c; background: #d4af37;
+  border: 2px solid #1e1b2e; border-radius: 10px 8px 11px 7px; box-shadow: 2px 2px 0 #1e1b2e;
+}
+.casinoX { border: 0; background: none; color: #fff7d6; cursor: pointer; padding: 2px; display: inline-flex; }
+@keyframes casinoIn { from { transform: translate(-50%, -30px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .casinoNews { animation: none; } }

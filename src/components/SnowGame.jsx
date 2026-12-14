@@ -8,13 +8,16 @@
 // (back/services/snowGame.js); this window predicts the counter between
 // requests and reports clicks in batches. Doodle look with the Patrick Hand
 // font, fetched only when the window first opens.
-import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
+import React, { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import api, { formatApiError } from '../core/api';
 import { loadFont, ToolIcon, fmtSnow } from './snowArt';
 import { Snowball, HelperIcon, MysteryIcon } from './snowDoodles';
 import { sfx } from './snowSynth';
 import { BadgesPanel, CourtPanel } from './SnowGamePanels';
 import css from '../styles/SnowGame.module.css';
+
+// its own chunk: fetched only on a casino day, so the casino stays a surprise until then
+const SnowCasino = lazy(() => import('./SnowCasino'));
 
 const FLUSH_MS = 1000;
 const MAX_FX = 14;
@@ -146,8 +149,8 @@ function personalise(h, n) {
   return h;
 }
 
-export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, autoOn, onToggleAuto, away, onDismissAway, onClose, onToast }) {
-  const [tab, setTab] = useState('helpers');
+export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, autoOn, onToggleAuto, away, onDismissAway, onClose, onToast, startTab }) {
+  const [tab, setTab] = useState(startTab || 'helpers');
   const [now, setNow] = useState(() => performance.now());
   const [fx, setFx] = useState([]);
   const [err, setErr] = useState('');
@@ -209,6 +212,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
     return () => { clearInterval(id); window.removeEventListener('keydown', onKey); };
   }, [onClose]);
 
+  const casinoOn = !!(gs?.casino?.open || gs?.casino?.bj);
   const run = useCallback((fn) => (chain.current = chain.current.then(fn, fn)), []);
 
   const flush = useCallback(() => run(async () => {
@@ -484,6 +488,11 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
             {[['helpers', 'Helpers'], ['tools', 'Tools'], ['badges', 'Badges'], ['board', 'Χειμερινή Αυλή']].map(([id, label]) => (
               <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? css.tabOn : ''} onClick={() => setTab(id)}>{label}</button>
             ))}
+            {casinoOn && (
+              <button type="button" role="tab" aria-selected={tab === 'casino'} className={`${css.casinoTab} ${tab === 'casino' ? css.tabOn : ''}`} onClick={() => setTab('casino')}>
+                <span className="material-symbols-outlined">casino</span> Mike's Casino
+              </button>
+            )}
           </div>
           {err && <p className={css.err}>{err}</p>}
 
@@ -563,6 +572,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
           )}
 
           {tab === 'badges' && <BadgesPanel gs={gs} run={run} setGs={setGs} onToast={onToast || (() => {})} />}
+          {tab === 'casino' && casinoOn && <Suspense fallback={null}><SnowCasino gs={gs} live={balance} setGs={setGs} run={run} sound={sound} onLeave={() => setTab('helpers')} /></Suspense>}
           {tab === 'board' && <CourtPanel gs={gs} run={run} setGs={setGs} onToast={onToast || (() => {})} />}
         </section>
       </div>
