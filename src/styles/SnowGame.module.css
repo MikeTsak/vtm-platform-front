@@ -373,6 +373,19 @@
 }
 .paper .board small { color: #5b5675; }
 
+/* Diablerie will: every player as a big tap target, scrolls inside its own box */
+.will { margin: 0 0 10px; padding: 0; border: 0; min-width: 0; }
+.will legend { padding: 0; margin-bottom: 6px; }
+.willList { display: grid; gap: 6px; max-height: min(320px, 45dvh); overflow-y: auto; overscroll-behavior: contain; padding: 2px 4px 4px 2px; }
+.willPick {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 44px; padding: 6px 12px;
+  font: inherit; font-size: 18px; text-align: left; color: var(--ink); background: #fff; cursor: pointer;
+  border: 3px solid var(--ink); border-radius: 12px;
+}
+.willPick small { font-size: 14px; color: #5b5675; }
+.willPick:disabled { opacity: 0.55; cursor: default; }
+.willOn, .willOn:disabled { background: #ffe3e6; box-shadow: 3px 3px 0 var(--blood); }
+
 /* late helpers (12-14): mostly the same moves as the early crowd */
 .k_metro .work { animation-name: emerge; }
 .k_metro .work::after { animation-name: dragDown; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; background: #b08d57; }

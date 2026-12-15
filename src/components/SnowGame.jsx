@@ -10,7 +10,7 @@
 // font, fetched only when the window first opens.
 import React, { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import api, { formatApiError } from '../core/api';
-import { loadFont, ToolIcon, fmtSnow } from './snowArt';
+import { loadFont, ToolIcon, fmtSnow, giftLine } from './snowArt';
 import { Snowball, HelperIcon, MysteryIcon } from './snowDoodles';
 import { sfx } from './snowSynth';
 import { BadgesPanel, CourtPanel } from './SnowGamePanels';
@@ -149,7 +149,7 @@ function personalise(h, n) {
   return h;
 }
 
-export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, autoOn, onToggleAuto, away, onDismissAway, onClose, onToast, startTab }) {
+export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, autoOn, onToggleAuto, away, onDismissAway, gifts = [], onDismissGifts, onClose, onToast, startTab }) {
   const [tab, setTab] = useState(startTab || 'helpers');
   const [now, setNow] = useState(() => performance.now());
   const [fx, setFx] = useState([]);
@@ -393,6 +393,12 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
       {away && (
         <button type="button" className={`${css.paper} ${css.away}`} onClick={onDismissAway}>
           While you slept through the day, your helpers cleared <b>{fmtSnow(away.amount)}</b> snow.
+          <small>tap to dismiss</small>
+        </button>
+      )}
+      {gifts.length > 0 && (
+        <button type="button" className={`${css.paper} ${css.away}`} onClick={onDismissGifts}>
+          {gifts.map((g, i) => <span key={i} style={{ display: 'block' }}>{giftLine(g)}</span>)}
           <small>tap to dismiss</small>
         </button>
       )}

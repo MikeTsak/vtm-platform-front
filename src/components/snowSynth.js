@@ -38,6 +38,11 @@ function make() {
       tone(2600, t, 0.04, 0.07, 'triangle');
       tone(1900, t + 0.025, 0.05, 0.05, 'triangle');
     },
+    thunk() { // a slot reel hitting its stop: a low knock and a click
+      const t = ac.currentTime;
+      tone(150, t, 0.09, 0.16, 'triangle');
+      tone(1200, t, 0.025, 0.04, 'square');
+    },
     jingle() { // caught a golden snowflake: sleigh bells
       const t = ac.currentTime;
       [1318.5, 1568, 1760, 2093, 2637].forEach((f, i) => {

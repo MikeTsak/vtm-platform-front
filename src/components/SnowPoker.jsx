@@ -15,16 +15,16 @@ const SAY = {
   turn: ['Σειρά σου.', 'Το τραπέζι περιμένει.', 'Σκέψου γρήγορα. Το ρολόι δεν σκέφτεται.'],
   won: ['Το pot είναι δικό σου. Μην το ξοδέψεις όλο μαζί.', 'Ωραίο χέρι. Ή ωραίο μπλόφ.'],
   lost: ['Το pot πήγε αλλού. Έτσι είναι το πόκερ.', 'Κράτα το πρόσωπο ψυχρό. Όπως εγώ.'],
-  watch: ['Το σπίτι δεν παίζει πόκερ. Απλώς παρακολουθεί.'],
+  watch: ['Η μπάνκα δεν παίζει πόκερ. Απλώς παρακολουθεί.'],
 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-// seats round the oval, seat 0 at the bottom middle, then clockwise
-const SPOT = [[50, 92], [10, 70], [10, 28], [50, 7], [90, 28], [90, 70]];
+// seats round the oval, clockwise from yours (bottom right); Handro sits at the head, top middle
+const SPOT = [[73, 90], [27, 90], [4, 47], [19, 13], [81, 13], [96, 47]];
 const SLIDER = 1000;
 const logTo = (t, lo, hi) => (hi <= lo ? hi : Math.floor(lo * (hi / lo) ** (t / SLIDER)));
 const logFrom = (v, lo, hi) => (hi <= lo ? SLIDER : Math.round((Math.log(v / lo) / Math.log(hi / lo)) * SLIDER));
 
-export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
+export default function SnowPoker({ gs, setGs, live, act, clips, sound, Card, dealer }) {
   const [lobby, setLobby] = useState(null);
   const [tableId, setTableId] = useState(null);
   const [t, setT] = useState(null);
@@ -33,7 +33,9 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [clock, setClock] = useState(Date.now());
-  const seen = useRef({ hand: 0, result: 0, turn: false });
+  const seen = useRef({ hand: 0, result: 0, turn: false, board: 0 });
+  const [holeOn, setHoleOn] = useState(true); // hole cards land when his hand puts them down
+  const [boardOn, setBoardOn] = useState(5); // board cards on show; new ones wait for his hand too
   const skew = useRef(0); // server clock minus ours, for the turn timer
 
   const loadLobby = () => api.get('/snow/poker').then(({ data }) => {
@@ -43,13 +45,27 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
   useEffect(() => { loadLobby(); }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once
 
   // Handro follows the table: a deal, your turn, the result
+  // he plays the clip; resolves at its mark (clips.json), when the card leaves his hand
+  const dealt = (clip, mark, ms, words) => Promise.all([act(clip, words), clips()])
+    .then(([t0, info]) => new Promise((r) => setTimeout(r, Math.max(0, t0 + (info[clip]?.marks?.[mark] ?? ms) - performance.now()))));
   const follow = (v) => {
     skew.current = v.now - Date.now();
     const h = v.hand;
     const s = seen.current;
     if (h && h.no !== s.hand) {
+      const joined = s.hand === 0; // first look at a hand already running: no dealing, just show it
       s.hand = h.no;
-      if (v.me >= 0 && h.street === 'preflop') act('deal', pick(SAY.deal));
+      s.board = joined ? h.board.length : 0;
+      if (!joined && h.street === 'preflop') {
+        setHoleOn(false);
+        dealt('deal', 'card1', 1950, v.me >= 0 ? pick(SAY.deal) : undefined).then(() => setHoleOn(true));
+      }
+    }
+    if (h && h.board.length > s.board) { // flop, turn, river (or the whole run-out after an all-in)
+      const from = s.board;
+      s.board = h.board.length;
+      setBoardOn(from);
+      dealt(h.board.length - from > 1 ? 'deal' : 'deal1', 'card0', 1200).then(() => setBoardOn(5));
     }
     if (h?.result && s.result !== h.no) {
       s.result = h.no;
@@ -90,7 +106,7 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
       const { data } = await api.post(`/snow/poker/${tableId}`, body);
       if (data.helpers) setGs(data);
       if (data.poker) { setT(data.poker); follow(data.poker); }
-      if (data.left) { act(data.left.net >= 0 ? 'tip' : 'talk', data.left.net >= 0 ? 'Σηκώνεσαι κερδισμένος. Σπάνιο θέαμα.' : 'Θα σε ξαναδούμε. Όλοι ξαναγυρνούν.'); setTableId(null); setT(null); loadLobby(); }
+      if (data.left) { act(data.left.net >= 0 ? 'tip' : 'talk', data.left.net >= 0 ? 'Φεύγεις με κέρδος. Σπάνιο θέαμα.' : 'Θα σε ξαναδούμε. Όλοι ξαναγυρνούν.'); setTableId(null); setT(null); loadLobby(); }
     } catch (e) {
       const d = e?.response?.data;
       if (d?.poker) setT(d.poker);
@@ -103,9 +119,10 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
 
   // ── the lobby
   if (!t) {
-    if (!lobby) return <p className={css.note}>{err || 'Ο Handro στρώνει τα τραπέζια...'}</p>;
+    if (!lobby) return <div className={css.pokerLobby}><div className={css.lobbyDealer}>{dealer}</div><p className={css.note}>{err || 'Ο Handro στρώνει τα τραπέζια...'}</p></div>;
     return (
       <div className={css.pokerLobby}>
+        <div className={css.lobbyDealer}>{dealer}</div>
         {lobby.tables.map((x) => {
           const min = x.bb * lobby.min_buyin_bb;
           const can = have >= min;
@@ -113,9 +130,14 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
             <div key={x.id} className={css.pokerRoom}>
               <b>{x.name}</b>
               <small>Blinds {fmtSnow(x.bb / 2)} / {fmtSnow(x.bb)} · {x.players}/{lobby.seats} παίκτες</small>
-              <button type="button" disabled={!can || busy} onClick={() => { setTableId(x.id); setBuy(Math.max(min, Math.min(have, x.bb * 100))); }}>
-                {can ? 'Κάθισε' : `Χρειάζεσαι ${fmtSnow(min)}`}
-              </button>
+              <span className={css.roomGo}>
+                <button type="button" className={css.watchBtn} disabled={busy} onClick={() => { setTableId(x.id); setBuy(Math.max(min, Math.min(have, x.bb * 100))); }}>
+                  <span className="material-symbols-outlined">visibility</span>Δες
+                </button>
+                <button type="button" disabled={!can || busy} onClick={() => { setTableId(x.id); setBuy(Math.max(min, Math.min(have, x.bb * 100))); }}>
+                  {can ? 'Κάθισε' : `Χρειάζεσαι ${fmtSnow(min)}`}
+                </button>
+              </span>
             </div>
           );
         })}
@@ -127,7 +149,8 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
   const h = t.hand;
   const me = t.me;
   const seated = me >= 0;
-  const o = h?.options;
+  const onShow = holeOn && (!h || boardOn >= h.board.length); // what he is dealing is down on the felt
+  const o = onShow ? h?.options : null; // no acting on cards still in his hand
   const left = h && !h.result ? Math.max(0, h.deadline_ms - (clock + skew.current)) : 0;
   const minTo = o ? o.min_to : 0;
   const maxTo = o ? o.max_to : 0;
@@ -144,10 +167,11 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
           : <button type="button" onClick={() => { setTableId(null); setT(null); loadLobby(); }}><span className="material-symbols-outlined">arrow_back</span>Τραπέζια</button>}
       </div>
       <div className={css.pokerTable}>
+        <div className={css.pokerDealer}>{dealer}</div>
         <div className={css.pokerFelt}>
           <div className={css.pokerBoard}>
-            {h ? h.board.map((c, i) => <Card key={`${h.no}b${i}`} c={c} i={i} />) : null}
-            {h && Array.from({ length: 5 - h.board.length }, (_, i) => <span key={`e${i}`} className={css.cardSlot} />)}
+            {h ? h.board.slice(0, boardOn).map((c, i) => <Card key={`${h.no}b${i}`} c={c} i={i} />) : null}
+            {h && Array.from({ length: 5 - Math.min(boardOn, h.board.length) }, (_, i) => <span key={`e${i}`} className={css.cardSlot} />)}
           </div>
           <div className={css.pot}>{h ? <>Pot <b>{fmtSnow(h.pot)}</b></> : (t.seats.filter(Boolean).length < 2 ? 'Περιμένουμε παίκτες...' : 'Ο Handro ανακατεύει...')}</div>
           {h?.result && (
@@ -162,8 +186,8 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
           if (!s) {
             return (
               <div key={i} className={`${css.seat} ${css.seatEmpty}`} style={{ left: `${pos[0]}%`, top: `${pos[1]}%` }}>
-                {!seated && (
-                  <button type="button" disabled={busy || have < minBuy} onClick={() => send({ action: 'sit', seat: i, buy_in: Math.min(have, Math.max(minBuy, buy)) })}>
+                {!seated && have >= minBuy && (
+                  <button type="button" disabled={busy} onClick={() => send({ action: 'sit', seat: i, buy_in: Math.min(have, Math.max(minBuy, buy)) })}>
                     Κάθισε εδώ
                   </button>
                 )}
@@ -176,7 +200,7 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
             <div key={i} className={`${css.seat} ${turn ? css.seatTurn : ''} ${s.folded ? css.seatFold : ''} ${won ? css.seatWon : ''} ${s.me ? css.seatMe : ''}`}
               style={{ left: `${pos[0]}%`, top: `${pos[1]}%` }}>
               <div className={css.seatCards}>
-                {s.in_hand && (s.cards ? s.cards.map((c, k) => <Card key={`${h?.no}s${k}`} c={c} i={k} />) : !s.folded && [0, 1].map((k) => <Card key={k} c={0} hidden />))}
+                {s.in_hand && holeOn && (s.cards ? s.cards.map((c, k) => <Card key={`${h?.no}s${k}`} c={c} i={k} />) : !s.folded && [0, 1].map((k) => <Card key={k} c={0} hidden />))}
               </div>
               <b className={css.seatName}>{s.name}{t.button === i ? <i className={css.dealerBtn}>D</i> : null}</b>
               <small>{s.out ? 'Λείπει' : s.allin ? 'ALL IN' : fmtSnow(s.stack)}</small>
@@ -187,7 +211,8 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
         })}
       </div>
 
-      {!seated && (
+      {!seated && <p className={css.watching}><span className="material-symbols-outlined">visibility</span>Παρακολουθείς: βλέπεις ό,τι όλοι στο τραπέζι, τα φύλλα των παικτών μόνο όταν ανοίξουν.{have < minBuy ? ` Για να κάτσεις χρειάζεσαι ${fmtSnow(minBuy)}.` : ''}</p>}
+      {!seated && have >= minBuy && (
         <div className={css.pokerBuy}>
           <label htmlFor="poker-buy">Buy-in <b>{fmtSnow(Math.min(have, Math.max(minBuy, buy)))}</b> <small>από {fmtSnow(live)}</small></label>
           <input id="poker-buy" type="range" min={0} max={SLIDER} className={css.slider} disabled={have < minBuy}
@@ -217,7 +242,7 @@ export default function SnowPoker({ gs, setGs, live, act, sound, Card }) {
           </div>
         </div>
       )}
-      {seated && h && !o && !h.result && <p className={css.note}>{h.mine ? <>Έχεις: <b>{h.mine}</b> · </> : null}Περιμένεις τη σειρά σου.</p>}
+      {seated && h && !o && !h.result && onShow && <p className={css.note}>{h.mine ? <>Έχεις: <b>{h.mine}</b> · </> : null}Περιμένεις τη σειρά σου.</p>}
       {err && <small className={css.warn}>{err}</small>}
     </div>
   );

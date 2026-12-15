@@ -29,6 +29,11 @@ export function fmtSnow(n) {
   return Math.floor(n).toLocaleString('en-US');
 }
 
+// A received gift as a line: the sender's name, or a secret admirer (from === null).
+export const giftLine = (g) => (g.will
+  ? `${g.from || 'Someone'} drank deep and left you ${fmtSnow(g.landed)} snow in their will`
+  : `${g.from || 'A secret admirer'} sent you ${fmtSnow(g.landed)} snow`);
+
 export function GoldenFlakeSvg() {
   return (
     <svg viewBox="-50 -50 100 100" width="100%" height="100%" aria-hidden="true">

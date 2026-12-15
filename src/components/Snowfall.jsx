@@ -19,7 +19,7 @@ import React, { lazy, Suspense, useCallback, useContext, useEffect, useRef, useS
 import api from '../core/api';
 import { AuthCtx } from '../core/AuthContext';
 import { roleFlags } from '../core/useRole';
-import { GoldenFlakeSvg, ToolIcon, VampirePlow, fmtSnow, loadFont } from './snowArt';
+import { GoldenFlakeSvg, ToolIcon, VampirePlow, fmtSnow, giftLine, loadFont } from './snowArt';
 import { sfx } from './snowSynth';
 import css from '../styles/Snow.module.css';
 
@@ -124,6 +124,7 @@ export default function Snowfall() {
   const [startTab, setStartTab] = useState(null);
   const [casinoSeen, setCasinoSeen] = useState(() => readCasinoSeen());
   const [away, setAway] = useState(null);
+  const [gifts, setGifts] = useState([]);        // snow gifts received since last seen: [{ from: name | null (secret admirer), landed }]
   const [toast, setToast] = useState(null);      // { key, text }
   const [golden, setGolden] = useState(null);    // { key, left } while one is falling
   const [goldTick, setGoldTick] = useState(0);
@@ -153,6 +154,7 @@ export default function Snowfall() {
         if (!alive) return;
         setGs(data); setCanSee(true);
         if (data.away) { setAway(data.away); setToast({ key: Date.now(), text: `While you were away your helpers cleared ${fmtSnow(data.away.amount)} snow` }); }
+        if (data.gifts?.length) { setGifts(data.gifts); setToast({ key: Date.now(), text: giftLine(data.gifts[0]) }); }
       })
       // No character: nobody to score. Admins still see the flake (the window explains).
       .catch(() => { if (alive) { setGs(null); setCanSee(roleFlags(user).isAdmin); } });
@@ -231,7 +233,7 @@ export default function Snowfall() {
   const openGame = (tab = null) => {
     setStartTab(typeof tab === 'string' ? tab : null);
     setOpen(true);
-    api.get('/snow/me').then(({ data }) => { applyGs(data); if (data.away) setAway(data.away); }).catch(() => {});
+    api.get('/snow/me').then(({ data }) => { applyGs(data); if (data.away) setAway(data.away); if (data.gifts?.length) setGifts((g) => [...g, ...data.gifts]); }).catch(() => {});
   };
   const closeGame = useCallback(() => setOpen(false), []);
   const toggleAuto = () => setAutoOn((on) => { writeFlag(AUTO_KEY, on); return !on; });
@@ -560,6 +562,8 @@ export default function Snowfall() {
             onToggleAuto={ownsHelpers ? toggleAuto : null}
             away={away}
             onDismissAway={() => setAway(null)}
+            gifts={gifts}
+            onDismissGifts={() => setGifts([])}
             onClose={closeGame}
             startTab={startTab}
           />

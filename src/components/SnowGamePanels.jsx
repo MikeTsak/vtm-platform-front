@@ -22,15 +22,31 @@ export function BadgesPanel({ gs, run, setGs, onToast }) {
   const hi = gs.prestige_after;
   const bar = Math.max(0, Math.min(100, ((gs.total - lo) / (hi - lo)) * 100)) || 0;
   const worth = gain >= Math.max(1, gs.prestige); // at least doubles it (the first level always counts)
+  const [heirs, setHeirs] = useState([]);
+  const [heir, setHeir] = useState('');
+  useEffect(() => {
+    if (gs.practice) return undefined;
+    let alive = true;
+    api.get('/snow/players').then(({ data }) => { if (alive) setHeirs(data.players); }).catch(() => {});
+    return () => { alive = false; };
+  }, [gs.practice]);
+  const willOk = heir !== '' && gs.balance >= gs.gift_min;
   const diablerie = () => {
+    const aade = heir === 'aade';
+    const who = willOk && !aade ? heirs.find((p) => String(p.id) === heir) : null;
     const msg = `Diablerie: Blood Potency ${gs.prestige} -> ${gs.prestige_next} (+${pct(gain)}% to everything for the rest of the winter, and ${gain} blood for the Blood Bond).\n\n`
-      + 'You lose ALL your snow, helpers, upgrades and tools. Your Χειμερινή Αυλή total stays. Go?';
+      + (who
+        ? `You lose all your helpers, upgrades and tools. Your ${fmtSnow(gs.balance)} snow goes to ${who.name} in your will (ΑΑΔΕ keeps ${Math.round(gs.gift_tax * 100)}%). Your Χειμερινή Αυλή total stays. Go?`
+        : aade
+          ? 'You lose all your helpers, upgrades and tools, and your whole pile of snow goes to ΑΑΔΕ, who will not say thank you. Your Χειμερινή Αυλή total stays. Go?'
+          : 'You lose ALL your snow, helpers, upgrades and tools. Your Χειμερινή Αυλή total stays. Go?');
     if (!window.confirm(msg)) return;
     run(async () => {
       try {
-        const { data } = await api.post('/snow/diablerie');
+        const { data } = await api.post('/snow/diablerie', who ? { heir: Number(heir) } : aade ? { heir: 'aade' } : {});
         setGs(data);
-        onToast(`Diablerie! Blood Potency ${data.prestige}: +${Math.round(data.blood_bonus * 100)}% to everything`);
+        setHeir('');
+        onToast(`Diablerie! Blood Potency ${data.prestige}: +${Math.round(data.blood_bonus * 100)}% to everything${data.will ? `, ${fmtSnow(data.will)} snow left to ${who?.name || 'your heir'}` : aade ? ', the rest went to ΑΑΔΕ' : ''}`);
       } catch (e) { onToast(formatApiError(e, 'The Diablerie failed.')); }
     });
   };
@@ -79,6 +95,26 @@ export function BadgesPanel({ gs, run, setGs, onToast }) {
             {' '}{worth ? <b>Good time: it at least doubles your Blood Potency.</b> : 'A small gain: waiting until it doubles is usually better.'}
           </p>
         ) : <p>Nothing to gain yet: keep clearing snow.</p>}
+        {!gs.practice && (
+          <fieldset className={css.will}>
+            <legend>Διαθήκη: leave the snow you hold to</legend>
+            <div className={css.willList} role="radiogroup" aria-label="Heir">
+              {[{ id: '', name: 'Nobody (it is lost)' }, { id: 'aade', name: 'ΑΑΔΕ (all of it)' }, ...heirs].map((p) => {
+                const off = p.playing === false;
+                return (
+                  <button
+                    key={p.id} type="button" role="radio" aria-checked={heir === String(p.id)} disabled={off}
+                    className={`${css.willPick} ${heir === String(p.id) ? css.willOn : ''}`} onClick={() => setHeir(String(p.id))}
+                  >
+                    <span>{p.name}</span>
+                    {off && <small>has not found the snow yet</small>}
+                  </button>
+                );
+              })}
+            </div>
+            {heir !== '' && heir !== 'aade' && gs.balance < gs.gift_min && <small>You hold too little snow to leave a will.</small>}
+          </fieldset>
+        )}
         <button type="button" className={css.bigBtn} disabled={!canDiablerie} onClick={diablerie}>Commit Diablerie</button>
       </div>
       <div className={css.diablerie}>
@@ -110,6 +146,8 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
   const [players, setPlayers] = useState([]);
   const [to, setTo] = useState('');
   const [amount, setAmount] = useState('');
+  const [secret, setSecret] = useState(false); // send as a secret admirer
+  const gifters = players.filter((p) => p.playing);
 
   useEffect(() => {
     let alive = true;
@@ -123,7 +161,7 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
     const who = players.find((p) => String(p.id) === to);
     run(async () => {
       try {
-        const { data } = await api.post('/snow/gift', { to: Number(to), amount: Number(amount) });
+        const { data } = await api.post('/snow/gift', { to: Number(to), amount: Number(amount), secret });
         setGs(data);
         setAmount('');
         onToast(`${fmtSnow(data.landed)} snow sent to ${who?.name || 'them'} (ΑΑΔΕ kept ${Math.round(gs.gift_tax * 100)}%)`);
@@ -190,11 +228,11 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
           Up to {fmtSnow(gs.gift_max)} (10% of yours), one gift an hour. ΑΑΔΕ keeps {Math.round(gs.gift_tax * 100)}%.
           Gifts can be spent but never count on the board.
         </p>
-        {players.length === 0 ? <p className={css.mine}>Nobody else has found the snow game yet.</p> : (
+        {gifters.length === 0 ? <p className={css.mine}>Nobody else has found the snow game yet.</p> : (
           <div className={css.giftRow}>
             <select value={to} onChange={(e) => setTo(e.target.value)} aria-label="Send to" required>
               <option value="">To...</option>
-              {players.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              {gifters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <input
               type="number" inputMode="numeric" min={gs.gift_min} max={gs.gift_max} step="1" value={amount}
@@ -204,6 +242,12 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
               {gs.gift_wait_s > 0 ? `${Math.ceil(gs.gift_wait_s / 60)} min` : 'Send'}
             </button>
           </div>
+        )}
+        {gifters.length > 0 && (
+          <label className={css.mine} style={{ display: 'flex', alignItems: 'center', gap: '.5em' }}>
+            <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} />
+            Secret admirer (they won't be told it was you)
+          </label>
         )}
       </form>}
 
