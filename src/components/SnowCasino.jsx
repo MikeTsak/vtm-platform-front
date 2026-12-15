@@ -57,6 +57,9 @@ const OUTSIDE = {
   red: 'Κόκκινο', black: 'Μαύρο', odd: 'Μονά', even: 'Ζυγά', low: '1-18', high: '19-36',
   dozen1: '1η δωδεκάδα', dozen2: '2η δωδεκάδα', dozen3: '3η δωδεκάδα', col1: '1η στήλη', col2: '2η στήλη', col3: '3η στήλη',
 };
+// one colour per player at the roulette (by character id, the same on every screen)
+const PALETTE = ['#4fc3f7', '#ffb74d', '#ba68c8', '#81c784', '#f06292', '#fff176', '#4db6ac', '#a1887f', '#90a4ae', '#e57373'];
+const hue = (id) => PALETTE[Math.abs(Number(id) || 0) % PALETTE.length];
 const colorOf = (n) => (n === 0 ? 'πράσινο' : RED.has(n) ? 'κόκκινο' : 'μαύρο');
 // a bet's name: 17, 17/20, Τριάδα 13-14-15, Καρέ 1-2-4-5, Εξάδα 1-6, Κόκκινο
 function spotName(k) {
@@ -669,13 +672,15 @@ const SlotMachine = forwardRef(function SlotMachine({ m, win, onPull, disabled, 
   );
 });
 
-// ── who is at the table, what the clock says, the last numbers
-function RouletteLive({ rt, closeIn }) {
+// ── who is at the table (a colour each), what the clock says, the last numbers
+function RouletteLive({ rt, closeIn, nextIn, canCancel, onCancel, auto, onAuto, canAuto, busy }) {
+  const [who, setWho] = useState(null);
   if (!rt) return <div className={css.rLive}><span className={css.rClock}>Το τραπέζι φορτώνει…</span></div>;
   const text = rt.phase === 'betting' ? <>Στοιχηματίστε · <b>0:{String(closeIn).padStart(2, '0')}</b></>
     : rt.phase === 'spin' ? <>Rien ne va plus</>
-      : rt.phase === 'result' ? <>Βγήκε το <b>{rt.n}</b> · ανοίγει με το πρώτο στοίχημα</>
+      : rt.phase === 'result' ? <>Βγήκε το <b>{rt.n}</b> · νέος γύρος σε <b>{nextIn}</b></>
         : <>Το τραπέζι περιμένει το πρώτο στοίχημα</>;
+  const picked = rt.players.find((p) => p.id === who);
   return (
     <div className={css.rLive}>
       <div className={css.rHead}>
@@ -688,18 +693,36 @@ function RouletteLive({ rt, closeIn }) {
       </div>
       {rt.players.length > 0 && (
         <ul className={css.rPlayers} aria-label="Στο τραπέζι">
-          {rt.players.map((p, i) => (
-            <li key={i} className={p.me ? css.rMe : ''} title={p.top.map((x) => `${spotName(x.pick)}: ${fmtSnow(x.bet)}`).join(' · ')}>
-              <b>{p.name}</b><span>{fmtSnow(p.total)}</span>
+          {rt.players.map((p) => (
+            <li key={p.id} className={`${p.me ? css.rMe : ''} ${who === p.id ? css.rOpen : ''}`}>
+              <button type="button" onClick={() => setWho(who === p.id ? null : p.id)} aria-pressed={who === p.id}>
+                <i style={{ background: hue(p.id) }} aria-hidden="true" /><b>{p.name}</b><span>{fmtSnow(p.total)}</span>
+              </button>
             </li>
           ))}
         </ul>
       )}
-      {rt.phase === 'result' && rt.board?.length > 0 && (
-        <ul className={css.rPlayers} aria-label="Αποτελέσματα">
-          {rt.board.map((p, i) => <li key={i} className={p.net > 0 ? css.rWon : p.net < 0 ? css.rLost : ''}><b>{p.name}</b><span>{p.net > 0 ? '+' : p.net < 0 ? '-' : ''}{fmtSnow(Math.abs(p.net))}</span></li>)}
+      {picked && (
+        <p className={css.rDetail}>
+          <b>{picked.name}</b>: {Object.entries(picked.lines).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${spotName(k)} ${fmtSnow(v)}`).join(' · ')}
+        </p>
+      )}
+      {rt.phase === 'betting' && rt.feed.length > 0 && (
+        <ul className={css.rFeed} aria-label="Τελευταία στοιχήματα">
+          {rt.feed.slice(-3).reverse().map((f, i) => <li key={i}><b>{f.name}</b> {fmtSnow(f.amount)} στο {spotName(f.pick)}{f.more ? ` +${f.more}` : ''}</li>)}
         </ul>
       )}
+      {rt.phase === 'result' && rt.board?.length > 0 && (
+        <ul className={css.rPlayers} aria-label="Αποτελέσματα">
+          {rt.board.map((p, i) => <li key={i} className={`${css.rRes} ${p.net > 0 ? css.rWon : p.net < 0 ? css.rLost : ''}`}><b>{p.name}</b><span>{p.net > 0 ? '+' : p.net < 0 ? '-' : ''}{fmtSnow(Math.abs(p.net))}</span></li>)}
+        </ul>
+      )}
+      <div className={css.rTools}>
+        <button type="button" disabled={busy || !canCancel} onClick={onCancel}><span className="material-symbols-outlined">cancel</span>Πάρε πίσω τις μάρκες</button>
+        <button type="button" disabled={!canAuto && !auto} aria-pressed={auto} className={auto ? css.rAutoOn : ''} onClick={onAuto}>
+          <span className="material-symbols-outlined">autorenew</span>Αυτόματη επανάληψη
+        </button>
+      </div>
     </div>
   );
 }
@@ -707,9 +730,14 @@ function RouletteLive({ rt, closeIn }) {
 // ── the roulette layout, upright for phones: zero on top, twelve rows of three,
 // the dozens down the left, the even chances down the right, the columns (2:1) below
 // chips: what everyone has put down this round (the server's totals per spot); draft: yours, not placed yet
-function RouletteBoard({ chips, draft, mine, place, busy, ball, wins, rack }) {
+function RouletteBoard({ chips, draft, mine, by, place, busy, ball, wins, rack }) {
   const tot = (k) => (chips[k] || 0) + (draft[k] || 0);
-  const on = (k) => tot(k) > 0 && <Chip k={chipColor(tot(k), rack)} label={short(tot(k))} className={`${css.chipOnBoard} ${draft[k] ? css.chipDraft : ''}`} />;
+  const on = (k, dots = true) => tot(k) > 0 && (
+    <>
+      <Chip k={chipColor(tot(k), rack)} label={short(tot(k))} className={`${css.chipOnBoard} ${draft[k] ? css.chipDraft : ''}`} />
+      {dots && by[k] && <span className={css.dots} aria-hidden="true">{by[k].slice(0, 5).map((d) => <i key={d.id} style={{ background: hue(d.id) }} />)}</span>}
+    </>
+  );
   const cls = (k, extra = '') => `${extra} ${draft[k] || mine[k] ? css.picked : ''} ${wins.has(k) ? css.hit : ''}`;
   const even = [['low', '1-18'], ['even', 'Ζυγά'], ['red', ''], ['black', ''], ['odd', 'Μονά'], ['high', '19-36']];
   return (
@@ -745,7 +773,7 @@ function RouletteBoard({ chips, draft, mine, place, busy, ball, wins, rack }) {
         {INSIDE.map((s) => (
           <button key={s.key} type="button" disabled={busy} className={cls(s.key, css.spot)} style={{ left: `${(s.x / 3) * 100}%`, top: `${(s.y / 13) * 100}%` }}
             onClick={() => place(s.key)} aria-label={spotName(s.key)}>
-            {on(s.key)}
+            {on(s.key, false)}
           </button>
         ))}
       </div>
@@ -781,14 +809,18 @@ export default function SnowCasino({ gs, live: liveBal = gs.balance, setGs, run,
   const [machine, setMachine] = useState('clans');
   const [chips, setChips] = useState({}); // roulette: spot -> snow on it ('17', '17-20', 'red', ...)
   const [chipLog, setChipLog] = useState([]);
-  const [lastChips, setLastChips] = useState(null);
+  const [lastChips, setLastChipsState] = useState(null);
+  const setLastChips = (m) => { lastRef.current = m; setLastChipsState(m); };
   const [chipV, setChipV] = useState(null); // roulette: the chip in your hand
   const [ball, setBall] = useState(null);
   const [rt, setRt] = useState(null); // roulette: the one table everybody shares, as the server last sent it
   const [landed, setLanded] = useState(0); // the round whose ball has stopped on this screen
   const [, setClock] = useState(0); // ticks the countdown
   const skew = useRef(0); // server clock minus ours
-  const rtSeen = useRef({ round: 0, anim: 0, ran: 0, settled: 0 });
+  const rtSeen = useRef({ round: 0, anim: 0, ran: 0, settled: 0, rested: false });
+  const [auto, setAuto] = useState(false); // roulette: put the same chips down again every round
+  const autoRef = useRef(false);
+  const lastRef = useRef(null);
   const [dealt, setDealt] = useState(null);
   const [rules, setRules] = useState(false);
   const [bjTables, setBjTables] = useState(() => localStorage.getItem('casino-bj') === 'tables'); // blackjack: solo with the bank, or the shared tables
@@ -991,6 +1023,7 @@ export default function SnowCasino({ gs, live: liveBal = gs.balance, setGs, run,
     const sum = Object.values(lastChips || {}).reduce((t, v) => t + v, 0);
     if (!sum) return;
     if (sum > have) { act(null, 'Δεν έχεις τόσο χιόνι για τα ίδια στοιχήματα.'); return; }
+    if (!shut) { placeMap({ ...lastChips }); return; } // betting is open: one tap puts them down
     setChips({ ...lastChips });
     setChipLog(Object.entries(lastChips));
     setLast(null);
@@ -1010,9 +1043,9 @@ export default function SnowCasino({ gs, live: liveBal = gs.balance, setGs, run,
       if (alive) timer = setTimeout(poll, 1000);
     };
     poll();
-    return () => { alive = false; clearTimeout(timer); rtSeen.current = { round: 0, anim: 0, ran: 0, settled: 0 }; };
+    return () => { alive = false; clearTimeout(timer); rtSeen.current = { round: 0, anim: 0, ran: 0, settled: 0, rested: false }; };
   }, [game, applyRt]);
-  const counting = game === 'roulette' && rt?.phase === 'betting';
+  const counting = game === 'roulette' && (rt?.phase === 'betting' || rt?.phase === 'result');
   useEffect(() => {
     if (!counting) return undefined;
     const t = setInterval(() => setClock((n) => n + 1), 250);
@@ -1022,15 +1055,25 @@ export default function SnowCasino({ gs, live: liveBal = gs.balance, setGs, run,
   useEffect(() => {
     if (!rt || game !== 'roulette') return;
     const seen = rtSeen.current;
+    if (!seen.rested && rt.history.length && (rt.phase === 'betting' || rt.phase === 'idle')) { // between spins: the last ball still lies in its pocket
+      if (wheelRef.current) { wheelRef.current.rest(rt.history[0]); seen.rested = true; }
+    }
     if (rt.phase === 'betting' && seen.round !== rt.round) {
       seen.round = rt.round;
       setBall(null);
       setLast(null);
       act(null, pick(SAY.bets));
+      const again = lastRef.current;
+      if (autoRef.current && again && !Object.keys(rt.mine).length) { // auto-repeat: the same chips, if you still have the snow
+        const sum = Object.values(again).reduce((t, v) => t + v, 0);
+        if (c.open && sum <= Math.floor(liveBal)) placeMap({ ...again });
+        else { autoRef.current = false; setAuto(false); act(null, 'Δεν έχεις τόσο χιόνι: έκλεισε η αυτόματη επανάληψη.'); }
+      }
     }
     if ((rt.phase === 'spin' || rt.phase === 'result') && seen.anim !== rt.round) {
       seen.anim = rt.round;
       seen.round = rt.round;
+      seen.rested = true;
       const { round, n } = rt;
       const elapsed = rtNow() - rt.spin_ms;
       if (rt.phase === 'result' || elapsed > 6600) { wheelRef.current?.rest(n); setBall(n); setLanded(round); return; }
@@ -1062,27 +1105,46 @@ export default function SnowCasino({ gs, live: liveBal = gs.balance, setGs, run,
     api.get('/snow/roulette', { params: { gs: 1 } }).then(({ data }) => setGs(data)).catch(() => {});
   }, [rt, landed]); // eslint-disable-line react-hooks/exhaustive-deps -- settle is recreated every render
   const closeIn = rt?.phase === 'betting' ? Math.max(0, Math.ceil((rt.close_ms - rtNow()) / 1000)) : 0;
-  const shut = !c.open || rt?.phase === 'spin' || (rt?.phase === 'betting' && closeIn === 0);
+  const nextIn = rt?.phase === 'result' ? Math.max(0, Math.ceil((rt.next_ms - rtNow()) / 1000)) : 0;
+  const shut = !c.open || rt?.phase === 'spin' || rt?.phase === 'result' || (rt?.phase === 'betting' && closeIn === 0);
   const committed = Object.values(rt?.mine || {}).reduce((t, v) => t + v, 0);
-  const placeBets = () => {
-    if (busyRef.current || !onTable || shut) return;
+  const placeMap = (placed) => {
+    if (busyRef.current || shut || !Object.keys(placed).length) return;
     busyRef.current = true;
-    const placed = chips;
     run(async () => {
       setBusy(true);
       try {
         const { data } = await api.post('/snow/roulette', { bets: Object.entries(placed).map(([k, v]) => ({ pick: /^\d+$/.test(k) ? Number(k) : k, bet: v })) });
         applyRt(data.roulette);
         setGs(data);
-        clearChips();
+        if (placed === chips) clearChips();
         sfx('chip', sound);
         act('talk', pick(['Σημειώθηκε.', 'Καλή τύχη.', 'Η μπάνκα το σημείωσε.', 'Οι μάρκες στο τραπέζι.']));
+      } catch (e) {
+        if (e?.response?.data?.helpers) setGs(e.response.data);
+        if (autoRef.current) { autoRef.current = false; setAuto(false); }
+        act('talk', formatApiError(e, 'Ο Handro κοιτάει αλλού. Ξαναδοκίμασε.'));
+      } finally { setBusy(false); busyRef.current = false; }
+    });
+  };
+  const placeBets = () => { if (onTable && onTable <= have) placeMap(chips); };
+  const cancelBets = () => {
+    if (busyRef.current || !committed) return;
+    busyRef.current = true;
+    run(async () => {
+      setBusy(true);
+      try {
+        const { data } = await api.post('/snow/roulette', { action: 'cancel' });
+        applyRt(data.roulette);
+        setGs(data);
+        act('talk', pick(['Πήρες τις μάρκες σου πίσω.', 'Όπως θες. Οι μάρκες σου.', 'Δεν πειράζει. Ξαναδιάλεξε.']));
       } catch (e) {
         if (e?.response?.data?.helpers) setGs(e.response.data);
         act('talk', formatApiError(e, 'Ο Handro κοιτάει αλλού. Ξαναδοκίμασε.'));
       } finally { setBusy(false); busyRef.current = false; }
     });
   };
+  const toggleAuto = () => { autoRef.current = !auto; setAuto(!auto); if (!auto) act(null, 'Θα βάζω τις ίδιες μάρκες κάθε γύρο, μέχρι να μου πεις να σταματήσω.'); };
   const spinWheel = () => {
     setLastBet(amount);
     play({ game: 'wheel', bet: amount }, async (p, at, t0, marks) => {
@@ -1137,6 +1199,8 @@ export default function SnowCasino({ gs, live: liveBal = gs.balance, setGs, run,
   const liveHand = !!c.bj;
   const lockBet = liveHand && game === 'blackjack'; // the stake is on the table until the hand ends
   const shown = lockBet ? view?.bet || amount : amount;
+  const by = {}; // roulette: spot -> who has chips on it
+  for (const p of rt?.players || []) for (const k of Object.keys(p.lines)) (by[k] ||= []).push({ id: p.id });
   const wins = new Set(last?.game === 'roulette' ? (last.bets || []).filter((x) => x.x > 0).map((x) => String(x.pick)) : []);
   const why = last && last.game === game ? explain(last, tables) : [];
   const result = last && last.game === game && (
@@ -1254,7 +1318,7 @@ export default function SnowCasino({ gs, live: liveBal = gs.balance, setGs, run,
                 <RouletteWheel ref={wheelRef} />
                 {ball != null && <span className={`${css.landed} ${ball === 0 ? css.green : RED.has(ball) ? css.red : css.black}`}>{ball}</span>}
               </div>
-              <RouletteBoard chips={rt?.spots || {}} draft={chips} mine={rt?.mine || {}} place={placeChip} busy={busy} ball={ball} wins={wins} rack={rack} />
+              <RouletteBoard chips={rt?.spots || {}} draft={chips} mine={rt?.mine || {}} by={by} place={placeChip} busy={busy} ball={ball} wins={wins} rack={rack} />
               <div className={css.tableBar}>
                 <span>
                   {committed > 0 && <>Έχεις ποντάρει: <b>{fmtSnow(committed)}</b>{onTable ? ' · ' : ''}</>}
@@ -1323,7 +1387,7 @@ export default function SnowCasino({ gs, live: liveBal = gs.balance, setGs, run,
             {result}
             {game === 'roulette' ? (
               <>
-                <RouletteLive rt={rt} closeIn={closeIn} />
+                <RouletteLive rt={rt} closeIn={closeIn} nextIn={nextIn} canCancel={committed > 0 && !shut} onCancel={cancelBets} auto={auto} onAuto={toggleAuto} canAuto={!!lastChips} busy={busy} />
                 <div className={css.betRow}><label>Η μάρκα στο χέρι σου</label><b className={css.betAmount}>{fmtSnow(chipNow)}</b><small>άγγιξε το τραπέζι για να την αφήσεις</small></div>
                 {chipRack(true)}
               </>
@@ -1357,7 +1421,7 @@ export default function SnowCasino({ gs, live: liveBal = gs.balance, setGs, run,
               {game === 'slots' && <button type="button" disabled={busy || !betOk || !tables} onClick={spinSlots}>Τράβα τον μοχλό</button>}
               {game === 'roulette' && (
                 <button type="button" disabled={busy || !onTable || onTable > have || shut} onClick={placeBets}>
-                  {shut ? (rt?.phase === 'spin' || closeIn === 0 && rt?.phase === 'betting' ? 'Rien ne va plus' : 'Το καζίνο έκλεισε') : onTable ? `Βάλε τα στοιχήματα · ${fmtSnow(onTable)}` : 'Ρίξε μάρκες στο τραπέζι'}
+                  {shut ? (!c.open ? 'Το καζίνο έκλεισε' : rt?.phase === 'result' ? 'Ο επόμενος γύρος ανοίγει σε λίγο' : 'Rien ne va plus') : onTable ? `Βάλε τα στοιχήματα · ${fmtSnow(onTable)}` : 'Ρίξε μάρκες στο τραπέζι'}
                 </button>
               )}
               {game === 'wheel' && <button type="button" disabled={busy || !betOk || !tables} onClick={spinWheel}>Γύρνα τον Τροχό</button>}

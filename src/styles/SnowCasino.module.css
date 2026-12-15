@@ -324,9 +324,31 @@
 .rHist i.green { background: #1f7a3f; }
 .rPlayers { display: flex; gap: 5px; margin: 0; padding: 0 0 3px; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .rPlayers li {
-  flex: none; display: inline-flex; align-items: baseline; gap: 6px; padding: 3px 10px; font-size: 13px; white-space: nowrap;
+  flex: none; display: inline-flex; font-size: 13px; white-space: nowrap;
   background: rgba(0, 0, 0, 0.4); border: 1px solid var(--brass-lo); border-radius: 999px;
 }
+.rPlayers li > button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 10px; font: inherit; color: inherit;
+  background: none; border: 0; border-radius: 999px; cursor: pointer;
+}
+.rPlayers li > button i { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }
+.rRes { align-items: baseline; gap: 6px; padding: 3px 10px; }
+.rOpen { background: rgba(246, 220, 138, 0.22) !important; border-color: var(--brass-hi) !important; }
+.rDetail { margin: 0; padding: 5px 10px; font-size: 13px; line-height: 1.35; background: rgba(0, 0, 0, 0.4); border-radius: 10px; }
+.rFeed { margin: 0; padding: 0; list-style: none; display: grid; gap: 1px; font-size: 12.5px; color: rgba(255, 250, 230, 0.8); }
+.rFeed li:first-child { color: #fff; }
+.rFeed b { font-weight: 600; }
+.rTools { display: flex; flex-wrap: wrap; gap: 6px; }
+.rTools button {
+  display: inline-flex; align-items: center; gap: 4px; min-height: 32px; padding: 4px 11px; font-size: 13px; font-weight: 600; cursor: pointer;
+  color: inherit; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--brass-lo); border-radius: 999px;
+}
+.rTools button:disabled { opacity: 0.4; cursor: default; }
+.rTools :global(.material-symbols-outlined) { font-size: 17px; }
+.rAutoOn { border-color: var(--brass-hi) !important; background: rgba(246, 220, 138, 0.22) !important; }
+/* who has chips on a spot: a coloured dot each, under the chip */
+.dots { position: absolute; z-index: 3; left: 50%; bottom: 1px; display: flex; gap: 1px; transform: translateX(-50%); pointer-events: none; }
+.dots i { width: 5px; height: 5px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7); }
 .rPlayers b { font-weight: 600; }
 .rPlayers span { color: var(--brass-hi); font-variant-numeric: tabular-nums; }
 .rMe { border-color: var(--brass-hi) !important; background: rgba(246, 220, 138, 0.16) !important; }

@@ -3,7 +3,7 @@
 // Two tabs of the snow game window (SnowGame.jsx): Badges (achievements +
 // Diablerie) and the Χειμερινή Αυλή (board, clans, past champions, gifting).
 // Rules live on the server (back/services/snowGame.js, routes/snow.js).
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import api, { formatApiError } from '../core/api';
 import { ToolIcon, fmtSnow } from './snowArt';
 import css from '../styles/SnowGame.module.css';
@@ -31,16 +31,11 @@ export function BadgesPanel({ gs, run, setGs, onToast }) {
     return () => { alive = false; };
   }, [gs.practice]);
   const willOk = heir !== '' && gs.balance >= gs.gift_min;
+  const aade = heir === 'aade';
+  const who = willOk && !aade ? heirs.find((p) => String(p.id) === heir) : null;
+  const [asking, setAsking] = useState(false); // the "are you sure" window
   const diablerie = () => {
-    const aade = heir === 'aade';
-    const who = willOk && !aade ? heirs.find((p) => String(p.id) === heir) : null;
-    const msg = `Diablerie: Blood Potency ${gs.prestige} -> ${gs.prestige_next} (+${pct(gain)}% to everything for the rest of the winter, and ${gain} blood for the Blood Bond).\n\n`
-      + (who
-        ? `You lose all your helpers, upgrades and tools. Your ${fmtSnow(gs.balance)} snow goes to ${who.name} in your will (ΑΑΔΕ keeps ${Math.round(gs.gift_tax * 100)}%). Your Χειμερινή Αυλή total stays. Go?`
-        : aade
-          ? 'You lose all your helpers, upgrades and tools, and your whole pile of snow goes to ΑΑΔΕ, who will not say thank you. Your Χειμερινή Αυλή total stays. Go?'
-          : 'You lose ALL your snow, helpers, upgrades and tools. Your Χειμερινή Αυλή total stays. Go?');
-    if (!window.confirm(msg)) return;
+    setAsking(false);
     run(async () => {
       try {
         const { data } = await api.post('/snow/diablerie', who ? { heir: Number(heir) } : aade ? { heir: 'aade' } : {});
@@ -115,8 +110,14 @@ export function BadgesPanel({ gs, run, setGs, onToast }) {
             {heir !== '' && heir !== 'aade' && gs.balance < gs.gift_min && <small>You hold too little snow to leave a will.</small>}
           </fieldset>
         )}
-        <button type="button" className={css.bigBtn} disabled={!canDiablerie} onClick={diablerie}>Commit Diablerie</button>
+        <button type="button" className={css.bigBtn} disabled={!canDiablerie} onClick={() => setAsking(true)}>Commit Diablerie</button>
       </div>
+      {asking && (
+        <DiablerieAsk
+          gs={gs} gain={gain} pct={pct} worth={worth} who={who} aade={aade}
+          onYes={diablerie} onNo={() => setAsking(false)}
+        />
+      )}
       <div className={css.diablerie}>
         <h3 className={css.boardTitle}>Blood Bond</h3>
         <p>Every Diablerie level is a drop of blood to spend on perks that last all winter. You have <b>{gs.blood}</b>.</p>
@@ -136,6 +137,57 @@ export function BadgesPanel({ gs, run, setGs, onToast }) {
             );
           })}
         </ul>
+      </div>
+    </div>
+  );
+}
+
+// The "are you sure" window for Diablerie: what you get, what goes, what stays.
+// Cancel has the focus, so a stray Enter never drinks.
+function DiablerieAsk({ gs, gain, pct, worth, who, aade, onYes, onNo }) {
+  const noRef = useRef(null);
+  useEffect(() => { noRef.current?.focus(); }, []);
+  const owned = (id) => gs.perks.find((x) => x.id === id)?.owned;
+  const multAfter = (gs.mult / (1 + gs.blood_bonus)) * (1 + gs.blood_bonus + gain * gs.prestige_bonus);
+  const keepPct = owned('keep_helpers') ? 5 : 0;
+  const snow = Math.floor(gs.balance);
+  const fate = who
+    ? `Left to ${who.name} in your will (ΑΑΔΕ keeps ${Math.round(gs.gift_tax * 100)}%)`
+    : aade ? 'All of it goes to ΑΑΔΕ, who will not say thank you' : 'Lost';
+  const stop = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onNo(); } };
+  return (
+    <div className={css.askBack} onClick={onNo} onKeyDown={stop} role="presentation">
+      <div className={css.ask} role="alertdialog" aria-modal="true" aria-labelledby="dia-title" onClick={(e) => e.stopPropagation()}>
+        <h3 id="dia-title"><span className="material-symbols-outlined" aria-hidden="true">water_drop</span> Commit Diablerie</h3>
+        <dl className={css.askGain}>
+          <dt>Blood Potency</dt><dd>{gs.prestige} &rarr; <b>{gs.prestige_next}</b></dd>
+          <dt>Everything</dt><dd>x{gs.mult.toFixed(2)} &rarr; <b>x{multAfter.toFixed(2)}</b></dd>
+          <dt>Blood to spend</dt><dd>+<b>{gain}</b></dd>
+        </dl>
+        {!worth && <p className={css.askWarn}>A small gain. Waiting until it doubles your Blood Potency is usually better.</p>}
+        <div className={css.askCols}>
+          <div className={css.askLose}>
+            <h4>You lose</h4>
+            <ul>
+              <li>Your snow: {snow > 0 ? `${fmtSnow(snow)}. ` : ''}{fate}</li>
+              <li>{keepPct ? `All helpers but ${keepPct}% of each` : 'All helpers'}</li>
+              <li>All helper upgrades</li>
+              <li>Your tool{owned('shovel_start') ? ' (back to the Φτυάρι της Νεκρόπολης)' : owned('spade_start') ? ' (back to the Hecata Spade)' : ''}</li>
+            </ul>
+          </div>
+          <div className={css.askKeep}>
+            <h4>You keep</h4>
+            <ul>
+              <li>Χειμερινή Αυλή total: {fmtSnow(gs.total)}</li>
+              <li>Every badge</li>
+              <li>Blood Bond perks and your blood</li>
+            </ul>
+          </div>
+        </div>
+        <div className={css.askBtns}>
+          <button type="button" ref={noRef} className={css.askNo} onClick={onNo}>Not yet</button>
+          <button type="button" className={css.bigBtn} onClick={onYes}>Drink</button>
+        </div>
       </div>
     </div>
   );
