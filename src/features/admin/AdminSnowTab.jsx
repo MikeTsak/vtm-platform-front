@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import api, { formatApiError } from '../../core/api';
 import StatsTab from './StatsTab';
-import CasinoDaysEditor from './CasinoDaysEditor';
+import CasinoDaysEditor, { CAROL_DAYS } from './CasinoDaysEditor';
 import { loadFont } from '../../components/snowArt';
 
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens' });
@@ -74,7 +74,7 @@ export default function AdminSnowTab() {
         </div>
       </div>
       <LiveControls />
-      <div style={{ marginBottom: '1.5rem' }}><CasinoDaysEditor /></div>
+      <div style={{ marginBottom: '1.5rem', display: 'grid', gap: '0.75rem' }}><CasinoDaysEditor /><CasinoDaysEditor kind={CAROL_DAYS} /></div>
       {msg && <div aria-live="polite" style={{ marginBottom: '1rem', color: 'var(--text-secondary)' }}>{msg}</div>}
       <StatsTab endpoint="/admin/snow/stats" defaultTitle="Η Χειμερινή Αυλή" seasonal theme="snow" onData={onData} />
     </div>

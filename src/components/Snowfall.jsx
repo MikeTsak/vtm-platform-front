@@ -102,6 +102,8 @@ const GoblinSvg = () => (
 );   // once unlocked, this share of flakes are red (Hunter): a gamble
 const BUFF_TOAST = { frenzy: 'Frenzy! Snow per second x7 for 60 s', rush: 'Blood Rush! Clicks x50 for 12 s' };
 
+// Κάλαντα at my haven (GET /snow/me `carolers`: names of who sang there since I last looked).
+const carolLine = (names) => `Κάλαντα στο haven σου! ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` και άλλοι ${names.length - 3}` : ''} ${names.length === 1 ? 'σου τα είπε' : 'σου τα είπαν'}.`;
 // The casino announcement shows once per (Athens) day until dismissed or followed.
 const CASINO_KEY = 'snow_casino_seen';
 const athensDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens' }).format(new Date());
@@ -155,6 +157,7 @@ export default function Snowfall() {
         setGs(data); setCanSee(true);
         if (data.away) { setAway(data.away); setToast({ key: Date.now(), text: `While you were away your helpers cleared ${fmtSnow(data.away.amount)} snow` }); }
         if (data.gifts?.length) { setGifts(data.gifts); setToast({ key: Date.now(), text: giftLine(data.gifts[0]) }); }
+        else if (data.carolers?.length) setToast({ key: Date.now(), text: carolLine(data.carolers) });
       })
       // No character: nobody to score. Admins still see the flake (the window explains).
       .catch(() => { if (alive) { setGs(null); setCanSee(roleFlags(user).isAdmin); } });
@@ -233,7 +236,7 @@ export default function Snowfall() {
   const openGame = (tab = null) => {
     setStartTab(typeof tab === 'string' ? tab : null);
     setOpen(true);
-    api.get('/snow/me').then(({ data }) => { applyGs(data); if (data.away) setAway(data.away); if (data.gifts?.length) setGifts((g) => [...g, ...data.gifts]); }).catch(() => {});
+    api.get('/snow/me').then(({ data }) => { applyGs(data); if (data.away) setAway(data.away); if (data.gifts?.length) setGifts((g) => [...g, ...data.gifts]); if (data.carolers?.length) setToast({ key: Date.now(), text: carolLine(data.carolers) }); }).catch(() => {});
   };
   const closeGame = useCallback(() => setOpen(false), []);
   const toggleAuto = () => setAutoOn((on) => { writeFlag(AUTO_KEY, on); return !on; });

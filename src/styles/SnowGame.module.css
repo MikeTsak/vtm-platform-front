@@ -261,6 +261,14 @@
 }
 .tabs .casinoTab.tabOn { color: #140d1c; background: #d4af37; }
 .casinoTab :global(.material-symbols-outlined) { font-size: 20px; }
+/* Κάλαντα (only on carol days): its own row too, night blue with a gold edge; shares the row with the casino when both are open */
+.tabs .carolTab {
+  flex-basis: 100%; display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: #eef6ff; background: #1d3a6b; border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink), inset 0 0 0 2px #7dd3fc;
+}
+.tabs .carolTab.tabOn { color: #0b1a33; background: #7dd3fc; }
+.carolTab :global(.material-symbols-outlined) { font-size: 20px; }
+.tabs:has(.carolTab) .casinoTab, .tabs:has(.casinoTab) .carolTab { flex-basis: calc(50% - 6px); }
 
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .row {

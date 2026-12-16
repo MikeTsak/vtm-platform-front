@@ -18,6 +18,8 @@ import css from '../styles/SnowGame.module.css';
 
 // its own chunk: fetched only on a casino day, so the casino stays a surprise until then
 const SnowCasino = lazy(() => import('./SnowCasino'));
+// Κάλαντα (the haven-to-haven rhythm game): its own chunk too, fetched only on a carol day
+const SnowCarols = lazy(() => import('./SnowCarols'));
 
 const FLUSH_MS = 1000;
 const MAX_FX = 14;
@@ -213,6 +215,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
   }, [onClose]);
 
   const casinoOn = !!(gs?.casino?.open || gs?.casino?.bj);
+  const carolsOn = !!gs?.carols?.open;
   const run = useCallback((fn) => (chain.current = chain.current.then(fn, fn)), []);
 
   const flush = useCallback(() => run(async () => {
@@ -499,6 +502,11 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
                 <span className="material-symbols-outlined">casino</span> Mike's Casino
               </button>
             )}
+            {carolsOn && (
+              <button type="button" role="tab" aria-selected={tab === 'carols'} className={`${css.carolTab} ${tab === 'carols' ? css.tabOn : ''}`} onClick={() => setTab('carols')}>
+                <span className="material-symbols-outlined">music_note</span> Κάλαντα
+              </button>
+            )}
           </div>
           {err && <p className={css.err}>{err}</p>}
 
@@ -579,6 +587,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
 
           {tab === 'badges' && <BadgesPanel gs={gs} run={run} setGs={setGs} onToast={onToast || (() => {})} />}
           {tab === 'casino' && casinoOn && <Suspense fallback={null}><SnowCasino gs={gs} live={balance} setGs={setGs} run={run} sound={sound} onLeave={() => setTab('helpers')} /></Suspense>}
+          {tab === 'carols' && carolsOn && <Suspense fallback={null}><SnowCarols gs={gs} setGs={setGs} run={run} sound={sound} onToggleSound={onToggleSound} onLeave={() => setTab('helpers')} /></Suspense>}
           {tab === 'board' && <CourtPanel gs={gs} run={run} setGs={setGs} onToast={onToast || (() => {})} />}
         </section>
       </div>

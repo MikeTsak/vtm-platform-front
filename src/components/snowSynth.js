@@ -43,6 +43,28 @@ function make() {
       tone(150, t, 0.09, 0.16, 'triangle');
       tone(1200, t, 0.025, 0.04, 'square');
     },
+    // Κάλαντα (SnowCarols.jsx): a music-box voice for the tune, the caroller's triangle, a knock, a miss
+    note(p, len = 0.4) {
+      const t = ac.currentTime;
+      const f = 440 * 2 ** ((p - 69) / 12);
+      const ring = Math.min(1.4, Math.max(0.25, len * 1.6));
+      tone(f, t, ring, 0.16);
+      tone(f * 2, t, ring * 0.5, 0.05);
+      tone(f * 3, t, 0.08, 0.02, 'triangle');
+    },
+    triangle() {
+      const t = ac.currentTime;
+      [2960, 4350, 6120].forEach((f, i) => tone(f, t, 0.9 - i * 0.2, 0.022));
+    },
+    knock() {
+      const t = ac.currentTime;
+      [0, 0.17, 0.34].forEach((d) => { tone(95, t + d, 0.12, 0.3, 'triangle'); tone(240, t + d, 0.03, 0.06, 'square'); });
+    },
+    miss() {
+      const t = ac.currentTime;
+      tone(110, t, 0.22, 0.12, 'sawtooth');
+      tone(116, t, 0.22, 0.08, 'sawtooth');
+    },
     jingle() { // caught a golden snowflake: sleigh bells
       const t = ac.currentTime;
       [1318.5, 1568, 1760, 2093, 2637].forEach((f, i) => {
@@ -57,4 +79,11 @@ export function sfx(name, on) {
   if (!on) return;
   if (!synth) synth = make();
   if (synth?.[name]) synth[name]();
+}
+
+// One note of a carol (midi pitch, length in seconds).
+export function playNote(p, len, on) {
+  if (!on) return;
+  if (!synth) synth = make();
+  synth?.note(p, len);
 }

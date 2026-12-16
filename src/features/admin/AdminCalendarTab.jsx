@@ -3,7 +3,7 @@ import api, { formatApiError } from '../../core/api';
 import { formatEuDate } from '../../utils/dateFormatter';
 import { MIN_MEMBERS } from '../../data/coterieRules';
 import styles from '../../styles/Admin.module.css';
-import CasinoDaysEditor from './CasinoDaysEditor';
+import CasinoDaysEditor, { CAROL_DAYS } from './CasinoDaysEditor';
 
 const DEFAULT_CLANS = [
   'Ventrue', 'Brujah', 'Toreador', 'Tremere', 'Malkavian',
@@ -106,6 +106,8 @@ export default function AdminCalendarTab() {
   const [selectedEventId, setSelectedEventId] = useState(null);
   const [casinoDays, setCasinoDays] = useState([]); // Mike's Casino (snow game), edited by CasinoDaysEditor below
   const onCasinoDays = useCallback((d) => setCasinoDays(d), []);
+  const [carolDays, setCarolDays] = useState([]); // Κάλαντα (snow game), edited by the second editor below
+  const onCarolDays = useCallback((d) => setCarolDays(d), []);
   const [eventTitle, setEventTitle] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [eventDescription, setEventDescription] = useState('');
@@ -1199,6 +1201,7 @@ export default function AdminCalendarTab() {
                   const wpResetFor = willpowerResetMap[dateStr];
                   const elysiumInvites = elysiumInviteMap[dateStr] || [];
                   const isCasino = casinoDays.includes(dateStr);
+                  const isCarols = carolDays.includes(dateStr);
 
                   let bg = 'var(--glass-inset)';
                   let border = '1px solid var(--glass-border)';
@@ -1280,6 +1283,12 @@ export default function AdminCalendarTab() {
                           <div title="Mike's Casino is open in the snow game (edit below)" style={{ fontSize: '0.6rem', fontWeight: 800, background: 'rgba(212, 175, 55, 0.25)', border: '1px solid #d4af37', color: '#f3d77a', borderRadius: '3px', padding: '2px 4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap', overflow: 'hidden', lineHeight: 1.2 }}>
                             <span className="material-symbols-outlined" style={{ fontSize: '12px', flexShrink: 0 }}>diamond</span>
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Casino</span>
+                          </div>
+                        )}
+                        {isCarols && (
+                          <div title="Κάλαντα open in the snow game (edit below)" style={{ fontSize: '0.6rem', fontWeight: 800, background: 'rgba(125, 211, 252, 0.2)', border: '1px solid #7dd3fc', color: '#bae6fd', borderRadius: '3px', padding: '2px 4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap', overflow: 'hidden', lineHeight: 1.2 }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: '12px', flexShrink: 0 }}>music_note</span>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Κάλαντα</span>
                           </div>
                         )}
                         {hasEvent && (
@@ -1553,9 +1562,14 @@ export default function AdminCalendarTab() {
             <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#d4af37' }}>diamond</span>
             <span>Gold: Mike's Casino open in the snow game (edit below, or in Admin &gt; Snow)</span>
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#7dd3fc' }}>music_note</span>
+            <span>Sky blue: Κάλαντα open in the snow game (edit below, or in Admin &gt; Snow)</span>
+          </div>
         </div>
 
         <CasinoDaysEditor onChange={onCasinoDays} />
+        <CasinoDaysEditor onChange={onCarolDays} kind={CAROL_DAYS} />
 
         {bloodHunts.length > 0 && (
           <div style={{ padding: '0.75rem', background: 'var(--glass-inset)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
