@@ -199,6 +199,7 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
   const [to, setTo] = useState('');
   const [amount, setAmount] = useState('');
   const [secret, setSecret] = useState(false); // send as a secret admirer
+  const [note, setNote] = useState('');          // optional comment for the receiver
   const gifters = players.filter((p) => p.playing);
 
   useEffect(() => {
@@ -213,9 +214,10 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
     const who = players.find((p) => String(p.id) === to);
     run(async () => {
       try {
-        const { data } = await api.post('/snow/gift', { to: Number(to), amount: Number(amount), secret });
+        const { data } = await api.post('/snow/gift', { to: Number(to), amount: Number(amount), secret, note });
         setGs(data);
         setAmount('');
+        setNote('');
         onToast(`${fmtSnow(data.landed)} snow sent to ${who?.name || 'them'} (ΑΑΔΕ kept ${Math.round(gs.gift_tax * 100)}%)`);
       } catch (err) {
         if (err?.response?.data?.helpers) setGs(err.response.data);
@@ -294,6 +296,12 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
               {gs.gift_wait_s > 0 ? `${Math.ceil(gs.gift_wait_s / 60)} min` : 'Send'}
             </button>
           </div>
+        )}
+        {gifters.length > 0 && (
+          <input
+            type="text" value={note} maxLength={200} onChange={(e) => setNote(e.target.value)}
+            placeholder="Add a comment (optional)" aria-label="Comment for the receiver" style={{ width: '100%', marginTop: '.5em' }}
+          />
         )}
         {gifters.length > 0 && (
           <label className={css.mine} style={{ display: 'flex', alignItems: 'center', gap: '.5em' }}>

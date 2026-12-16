@@ -401,7 +401,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
       )}
       {gifts.length > 0 && (
         <button type="button" className={`${css.paper} ${css.away}`} onClick={onDismissGifts}>
-          {gifts.map((g, i) => <span key={i} style={{ display: 'block' }}>{giftLine(g)}</span>)}
+          {gifts.map((g, i) => <span key={i} style={{ display: 'block' }}>{giftLine(g)}{g.note && <i style={{ display: 'block' }}>&ldquo;{g.note}&rdquo;</i>}</span>)}
           <small>tap to dismiss</small>
         </button>
       )}
