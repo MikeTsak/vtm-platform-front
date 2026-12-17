@@ -100,7 +100,11 @@ const GoblinSvg = () => (
     <path d="M17 42 L14 47 M31 42 L34 47" stroke="#1b1b1b" strokeWidth="2.5" strokeLinecap="round" />
   </svg>
 );   // once unlocked, this share of flakes are red (Hunter): a gamble
-const BUFF_TOAST = { frenzy: 'Frenzy! Snow per second x7 for 60 s', rush: 'Blood Rush! Clicks x50 for 12 s' };
+// the length comes from the server's buff (Blood Bond can stretch it), Frenzy x10 with its perk
+const BUFF_TOAST = {
+  frenzy: (gs, secs) => `Frenzy! Snow per second x${gs.perks?.some((x) => x.id === 'frenzy_10' && x.owned) ? 10 : 7} for ${secs} s`,
+  rush: (gs, secs) => `Blood Rush! Clicks x50 for ${secs} s`,
+};
 
 // Κάλαντα at my haven (GET /snow/me `carolers`: names of who sang there since I last looked).
 const carolLine = (names) => `Κάλαντα στο haven σου! ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` και άλλοι ${names.length - 3}` : ''} ${names.length === 1 ? 'σου τα είπε' : 'σου τα είπαν'}.`;
@@ -264,7 +268,7 @@ export default function Snowfall() {
       const g = data.golden || {};
       if (g.kind === 'gift') { setOpen(true); say(`You found the snow game! +${fmtSnow(g.amount)} snow`); }
       else if (g.kind === 'lucky') say(`Δώρο! +${fmtSnow(g.amount)} snow`);
-      else if (BUFF_TOAST[g.kind]) say(BUFF_TOAST[g.kind]);
+      else if (BUFF_TOAST[g.kind]) say(BUFF_TOAST[g.kind](data, Math.round((data.buff?.left_ms || 0) / 1000)));
       else say('This one melted. The next golden snowflake will count.');
     } catch {
       say('The golden snowflake melted.');

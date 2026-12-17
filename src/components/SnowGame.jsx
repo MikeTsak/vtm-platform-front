@@ -27,6 +27,7 @@ const FLUSH_MS = 1000;
 const MAX_FX = 14;
 const fmtRate = (n) => (n < 100 ? (Math.round(n * 10) / 10).toLocaleString('en-US') : fmtSnow(n));
 const BUFF_TEXT = { frenzy: 'snow per second x7', rush: 'clicks x50' };
+const hasPerk = (gs, id) => !!gs?.perks?.some((x) => x.id === id && x.owned);
 // Soft tutorial, remembered per device: 0 click the ball, 1 hire a helper,
 // 2 "they work while you're away", 3 done. Every bubble closes on a tap.
 const TUT_KEY = 'att_snow_tut';
@@ -261,7 +262,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
     try {
       const { data } = await api.post('/snow/breach', { ok });
       setGs(data);
-      onToast?.(ok ? 'Masquerade upheld. Nobody saw a thing.' : 'Breach! Your helpers are hiding for 30 s.');
+      onToast?.(ok ? 'Masquerade upheld. Nobody saw a thing.' : `Breach! Your helpers are hiding for ${hasPerk(data, 'breach_cover') ? 10 : 30} s.`);
     } catch { /* nothing to undo */ }
   }), [run, setGs, onToast]);
   const unlocked = !!gs?.unlocked;
@@ -471,12 +472,12 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
             <div className={css.banners} aria-live="polite">
               {buffOn && (
                 <div className={`${css.buff} ${css[gs.buff.kind] || ''}`}>
-                  <b>{gs.buff.name}!</b> {BUFF_TEXT[gs.buff.kind]} <span>{Math.ceil(buffLeft / 1000)}s</span>
+                  <b>{gs.buff.name}!</b> {gs.buff.kind === 'frenzy' && hasPerk(gs, 'frenzy_10') ? 'snow per second x10' : BUFF_TEXT[gs.buff.kind]} <span>{Math.ceil(buffLeft / 1000)}s</span>
                 </div>
               )}
               {gs.event && <div className={`${css.buff} ${css.event}`}><b>Παραμονή!</b> production x2 all day</div>}
               {beastLeft > 0 ? (
-                <div className={`${css.buff} ${css.beast}`}><b>Το Θηρίο!</b> clicks x3, helpers fled <span>{Math.ceil(beastLeft / 1000)}s</span></div>
+                <div className={`${css.buff} ${css.beast}`}><b>Το Θηρίο!</b> clicks x3{hasPerk(gs, 'beast_tame') ? '' : ', helpers fled'} <span>{Math.ceil(beastLeft / 1000)}s</span></div>
               ) : haltLeft > 0 && (
                 <div className={`${css.buff} ${css.halt}`}><b>Breach!</b> helpers hiding <span>{Math.ceil(haltLeft / 1000)}s</span></div>
               )}

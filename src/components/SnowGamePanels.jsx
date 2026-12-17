@@ -124,14 +124,15 @@ export function BadgesPanel({ gs, run, setGs, onToast }) {
         <ul className={css.perks}>
           {gs.perks.map((x) => {
             const locked = x.needs && !gs.perks.find((y) => y.id === x.needs)?.owned;
-            const can = !x.owned && !locked && gs.blood >= x.cost;
+            const can = (x.repeat || !x.owned) && !locked && gs.blood >= x.cost;
+            const done = x.owned && !x.repeat;
             return (
               <li key={x.id}>
                 <button type="button" className={`${css.perk} ${x.owned ? css.perkOn : ''}`} disabled={!can} onClick={() => bond(x)} title={x.desc}>
                   <span className="material-symbols-outlined">{x.owned ? 'bloodtype' : locked ? 'lock' : 'water_drop'}</span>
-                  <b>{x.name}</b>
+                  <b>{x.name}{x.repeat && x.rank > 0 ? ` (rank ${x.rank})` : ''}</b>
                   <small>{x.desc}</small>
-                  <em>{x.owned ? 'bonded' : `${x.cost} blood`}</em>
+                  <em>{done ? 'bonded' : `${x.cost} blood`}</em>
                 </button>
               </li>
             );
@@ -149,7 +150,7 @@ function DiablerieAsk({ gs, gain, pct, worth, who, aade, onYes, onNo }) {
   useEffect(() => { noRef.current?.focus(); }, []);
   const owned = (id) => gs.perks.find((x) => x.id === id)?.owned;
   const multAfter = (gs.mult / (1 + gs.blood_bonus)) * (1 + gs.blood_bonus + gain * gs.prestige_bonus);
-  const keepPct = owned('keep_helpers') ? 5 : 0;
+  const keepPct = owned('keep_helpers_2') ? 15 : owned('keep_helpers') ? 5 : 0;
   const snow = Math.floor(gs.balance);
   const fate = who
     ? `Left to ${who.name} in your will (ΑΑΔΕ keeps ${Math.round(gs.gift_tax * 100)}%)`
@@ -172,7 +173,7 @@ function DiablerieAsk({ gs, gain, pct, worth, who, aade, onYes, onNo }) {
               <li>Your snow: {snow > 0 ? `${fmtSnow(snow)}. ` : ''}{fate}</li>
               <li>{keepPct ? `All helpers but ${keepPct}% of each` : 'All helpers'}</li>
               <li>All helper upgrades</li>
-              <li>Your tool{owned('shovel_start') ? ' (back to the Φτυάρι της Νεκρόπολης)' : owned('spade_start') ? ' (back to the Hecata Spade)' : ''}</li>
+              <li>Your tool{owned('steak_start') ? ' (back to the Steak του Σερίφη)' : owned('shovel_start') ? ' (back to the Φτυάρι της Νεκρόπολης)' : owned('spade_start') ? ' (back to the Hecata Spade)' : ''}</li>
             </ul>
           </div>
           <div className={css.askKeep}>

@@ -18,6 +18,7 @@ export default function AdminSnowTab() {
   const [season, setSeason] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const [page, setPage] = useState('court'); // which stats: the season ('court') or the Haven weekend ('haven')
 
   useEffect(() => { loadFont(); }, []); // the game's handwriting, for the cards and the exported image
 
@@ -76,7 +77,14 @@ export default function AdminSnowTab() {
       <LiveControls />
       <div style={{ marginBottom: '1.5rem', display: 'grid', gap: '0.75rem' }}><CasinoDaysEditor /><CasinoDaysEditor kind={CAROL_DAYS} /></div>
       {msg && <div aria-live="polite" style={{ marginBottom: '1rem', color: 'var(--text-secondary)' }}>{msg}</div>}
-      <StatsTab endpoint="/admin/snow/stats" defaultTitle="Η Χειμερινή Αυλή" seasonal theme="snow" onData={onData} />
+      <div role="tablist" aria-label="Stats" style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem' }}>
+        {[['court', 'Η Χειμερινή Αυλή'], ['haven', 'Το Haven']].map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={page === id} onClick={() => setPage(id)} style={page === id ? btnMain : btn}>{label}</button>
+        ))}
+      </div>
+      {/* both stay mounted: the season page also feeds the switch and the season card above */}
+      <div hidden={page !== 'court'}><StatsTab endpoint="/admin/snow/stats" defaultTitle="Η Χειμερινή Αυλή" seasonal theme="snow" onData={onData} /></div>
+      <div hidden={page !== 'haven'}><StatsTab endpoint="/admin/snow/haven/stats" defaultTitle="Το Haven" seasonal theme="snow" /></div>
     </div>
   );
 }
