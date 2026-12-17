@@ -43,7 +43,7 @@ import { maxHealth as deriveMaxHealth } from '../../utils/derivedStats';
 import { attachStructured } from './sheetShape';
 import BloodPotencyModal from './BloodPotencyModal';
 import WishlistSection from './WishlistSection';
-import { vampireAges, formatDate } from '../../utils/ages';
+import { vampireAges, formatDate, adultDateBounds, validateAdultDates } from '../../utils/ages';
 import { getBloodPotencyStats } from '../../utils/liveSessionMechanics';
 import { canStartNew, outOfPlayReason } from '../../utils/characterStatus';
 const msSearchText = (arr, query) => {
@@ -321,10 +321,15 @@ function IdentityEditModal({ sheet, onClose, onSave, busy, isAdmin }) {
   const [desire, setDesire] = useState(sheet.desire || '');
   const [birthDate, setBirthDate] = useState(sheet.birthDate || '');
   const [deathDate, setDeathDate] = useState(sheet.deathDate || '');
+  const [dateErr, setDateErr] = useState('');
   const ages = vampireAges({ birthDate, deathDate });
+  const bounds = adultDateBounds({ birthDate, deathDate }, 'character');
+  const liveDateErr = validateAdultDates({ birthDate, deathDate }, 'character');
   const locked = (k) => !isAdmin && !!sheet[k];
   const fillsDate = (!locked('birthDate') && birthDate) || (!locked('deathDate') && deathDate);
   const save = () => {
+    if (liveDateErr) { setDateErr(liveDateErr); return; }
+    setDateErr('');
     if (fillsDate && !isAdmin && !window.confirm('Birth and Embrace dates can only be set once. After saving, only a Storyteller can change them. Save?')) return;
     onSave({ ambition, desire, birthDate, deathDate });
   };
@@ -349,13 +354,18 @@ function IdentityEditModal({ sheet, onClose, onSave, busy, isAdmin }) {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px' }}>
             <div>
               <label style={labelStyle} htmlFor="identity-birth">Born</label>
-              <input id="identity-birth" type="date" className={styles.input} value={birthDate} max={deathDate || undefined} disabled={locked('birthDate')} onChange={e => setBirthDate(e.target.value)} style={inputStyle} />
+              <input id="identity-birth" type="date" className={styles.input} value={birthDate} max={bounds.maxBirth} disabled={locked('birthDate')} onChange={e => { setBirthDate(e.target.value); setDateErr(''); }} style={inputStyle} />
             </div>
             <div>
               <label style={labelStyle} htmlFor="identity-death">Embraced (death day)</label>
-              <input id="identity-death" type="date" className={styles.input} value={deathDate} min={birthDate || undefined} disabled={locked('deathDate')} onChange={e => setDeathDate(e.target.value)} style={inputStyle} />
+              <input id="identity-death" type="date" className={styles.input} value={deathDate} min={bounds.minDeath} max={bounds.maxDeath} disabled={locked('deathDate')} onChange={e => { setDeathDate(e.target.value); setDateErr(''); }} style={inputStyle} />
             </div>
           </div>
+          {(liveDateErr || dateErr) && (
+            <p style={{ margin: 0, color: '#ef4444', fontSize: '0.85rem', fontWeight: 600 }}>
+              {liveDateErr || dateErr}
+            </p>
+          )}
           <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.85rem' }}>
             Apparent age {ages.apparent ?? '?'} · True age {ages.real ?? '?'}. A vampire looks the age they were Embraced at.
             {' '}{isAdmin ? 'As a Storyteller you can change these at any time.' : 'Each date can be set once; after that, ask a Storyteller to change it.'}

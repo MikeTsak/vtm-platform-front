@@ -1,7 +1,7 @@
 import React from 'react';
 import styles from '../../../styles/CharacterSetup.module.css';
 import { Field, RandomizeButton } from './StepHelpers';
-import { vampireAges } from '../../../utils/ages';
+import { vampireAges, adultDateBounds, validateAdultDates } from '../../../utils/ages';
 
 // Curated concept/ambition/desire combos: a quick, evocative starting point
 // a player can fill in with one click and still edit freely afterward.
@@ -30,7 +30,8 @@ export default function IdentityStep({
   step, setStep
 }) {
   const ages = vampireAges({ birthDate, deathDate });
-  const today = new Date().toISOString().slice(0, 10);
+  const bounds = adultDateBounds({ birthDate, deathDate }, 'character');
+  const dateError = validateAdultDates({ birthDate, deathDate }, 'character');
   const applySeed = (seed) => {
     setConcept(seed.concept);
     setAmbition(seed.ambition);
@@ -85,21 +86,26 @@ export default function IdentityStep({
           <input className={styles.input} value={sire} onChange={e=>setSire(e.target.value)} placeholder="Leave blank for now" />
         </Field>
         <Field label="Born">
-          <input className={styles.input} type="date" value={birthDate} max={deathDate || today}
+          <input className={styles.input} type="date" value={birthDate} max={bounds.maxBirth}
             onChange={e=>setBirthDate(e.target.value)} />
         </Field>
         <Field label="Embraced (death day)">
-          <input className={styles.input} type="date" value={deathDate} min={birthDate || undefined} max={today}
+          <input className={styles.input} type="date" value={deathDate} min={bounds.minDeath} max={bounds.maxDeath}
             onChange={e=>setDeathDate(e.target.value)} />
         </Field>
       </div>
+      {dateError && (
+        <p style={{ color: '#ef4444', margin: '8px 0 0', fontSize: '0.9rem', fontWeight: 600 }}>
+          {dateError}
+        </p>
+      )}
       <p className={styles.muted} style={{ textAlign: 'left', margin: '4px 0 0' }}>
         Apparent age {ages.apparent ?? '?'} · True age {ages.real ?? '?'}. A vampire looks the age they were Embraced at.
         Optional: once your character is created each date is fixed, and only a Storyteller can change it.
       </p>
       <div className={styles.navRow}>
         <button className={styles.ghostBtn} type="button" onClick={()=>setStep(1)}>Back</button>
-        <button className={styles.cta} type="button" onClick={()=>setStep(3)}>Next</button>
+        <button className={styles.cta} type="button" disabled={!!dateError} onClick={()=>setStep(3)}>Next</button>
       </div>
     </section>
   );

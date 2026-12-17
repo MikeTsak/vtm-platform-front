@@ -57,3 +57,93 @@ export const formatDate = (v) => {
   const d = toDate(v);
   return d ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
 };
+
+export const MIN_ADULT_AGE = 18;
+
+export const isISODate = (v) => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+};
+
+export const todayISO = (now = new Date()) => {
+  const dt = now instanceof Date ? now : new Date(now);
+  return Number.isNaN(dt.getTime()) ? new Date().toISOString().slice(0, 10) : dt.toISOString().slice(0, 10);
+};
+
+export const addYearsISO = (isoStr, years) => {
+  if (!isISODate(isoStr)) return undefined;
+  const [y, m, d] = isoStr.split('-').map(Number);
+  const dt = new Date(Date.UTC(y + years, m - 1, d));
+  return dt.toISOString().slice(0, 10);
+};
+
+export function isAtLeastAge(birthStr, refStr, minAge = MIN_ADULT_AGE) {
+  if (!isISODate(birthStr) || !isISODate(refStr)) return false;
+  const [by, bm, bd] = birthStr.split('-').map(Number);
+  const [ry, rm, rd] = refStr.split('-').map(Number);
+  return Date.UTC(by + minAge, bm - 1, bd) <= Date.UTC(ry, rm - 1, rd);
+}
+
+export function adultDateBounds(sheet, kind = 'character', now = new Date()) {
+  const today = todayISO(now);
+  const maxBirthToday = addYearsISO(today, -MIN_ADULT_AGE);
+  const birth = sheet?.birthDate;
+
+  if (kind === 'retainer') {
+    const ghouled = sheet?.isGhoul ? sheet?.ghouledDate : null;
+    const maxFromGhouled = ghouled && isISODate(ghouled) ? addYearsISO(ghouled, -MIN_ADULT_AGE) : null;
+    const maxBirth = maxFromGhouled && maxFromGhouled < maxBirthToday ? maxFromGhouled : maxBirthToday;
+    const minGhouled = birth && isISODate(birth) ? addYearsISO(birth, MIN_ADULT_AGE) : undefined;
+    return { today, maxBirth, minGhouled, maxGhouled: today };
+  }
+
+  const death = sheet?.deathDate;
+  const maxFromDeath = death && isISODate(death) ? addYearsISO(death, -MIN_ADULT_AGE) : null;
+  const maxBirth = maxFromDeath && maxFromDeath < maxBirthToday ? maxFromDeath : maxBirthToday;
+  const minDeath = birth && isISODate(birth) ? addYearsISO(birth, MIN_ADULT_AGE) : undefined;
+  return { today, maxBirth, minDeath, maxDeath: today };
+}
+
+export function validateAdultDates(sheet, kind = 'character', now = new Date()) {
+  if (!sheet || typeof sheet !== 'object') return null;
+  const today = todayISO(now);
+  const birth = sheet.birthDate;
+
+  if (birth !== undefined && birth !== null && birth !== '') {
+    if (!isISODate(birth)) return 'Birth date must be a valid YYYY MM DD date.';
+    if (birth > today) return 'Birth date cannot be in the future.';
+    if (!isAtLeastAge(birth, today, MIN_ADULT_AGE)) {
+      return 'Characters, retainers, and ghouls must be at least 18 years old: no minors allowed.';
+    }
+  }
+
+  if (kind === 'character') {
+    const death = sheet.deathDate;
+    if (death !== undefined && death !== null && death !== '') {
+      if (!isISODate(death)) return 'Embrace date must be a valid YYYY MM DD date.';
+      if (death > today) return 'Embrace date cannot be in the future.';
+      if (birth && isISODate(birth)) {
+        if (death < birth) return 'Embrace date cannot be before birth date.';
+        if (!isAtLeastAge(birth, death, MIN_ADULT_AGE)) {
+          return 'A character cannot be Embraced as a minor: must be at least 18 years old at the Embrace.';
+        }
+      }
+    }
+  } else if (kind === 'retainer') {
+    const ghouled = sheet.ghouledDate;
+    if (ghouled !== undefined && ghouled !== null && ghouled !== '') {
+      if (!isISODate(ghouled)) return 'Ghouling date must be a valid YYYY MM DD date.';
+      if (ghouled > today) return 'Ghouling date cannot be in the future.';
+      if (birth && isISODate(birth)) {
+        if (ghouled < birth) return 'Ghouling date cannot be before birth date.';
+        if (sheet.isGhoul === true && !isAtLeastAge(birth, ghouled, MIN_ADULT_AGE)) {
+          return 'A ghoul cannot be ghouled as a minor: must be at least 18 years old at ghouling.';
+        }
+      }
+    }
+  }
+
+  return null;
+}

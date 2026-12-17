@@ -513,7 +513,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
             )}
             {elyOn && (
               <button type="button" role="tab" aria-selected={tab === 'ely'} className={`${css.elyTab} ${tab === 'ely' ? css.tabOn : ''}`} onClick={() => setTab('ely')}>
-                <span className="material-symbols-outlined">castle</span> Το Ηλύσιο
+                <span className="material-symbols-outlined">castle</span> Haven
               </button>
             )}
           </div>

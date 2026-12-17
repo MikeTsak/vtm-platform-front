@@ -28,7 +28,7 @@ import { parseDotSpec } from './MeritsFlawsPicker';
 import { calculateRitualCost } from '../../utils/xpCosts';
 import { maxHealth as deriveMaxHealth } from '../../utils/derivedStats';
 import { normalizeTouchstoneArray } from './sheetShape';
-import { vampireAges, formatDate } from '../../utils/ages';
+import { vampireAges, formatDate, adultDateBounds, validateAdultDates } from '../../utils/ages';
 import { removePowerAndDot } from '../../utils/disciplinePowers';
 
 /* ------------------------------------------------------------------ */
@@ -604,6 +604,8 @@ export default function CharacterEdit() {
   /* ---------------- save / discard ---------------- */
 
   async function handleSave() {
+    const dateErr = validateAdultDates(draftSheet, 'character');
+    if (dateErr) { setSaveErr(dateErr); return; }
     setSaveErr(''); setSaveMsg('');
     setSaving(true);
     try {
@@ -963,6 +965,8 @@ function IdentitySection({ charName, setCharName, charClan, setCharClan, sheet, 
 // clear them here (clearing lets the player set it again). Shows the working.
 function LifeDates({ sheet, setField }) {
   const ages = vampireAges(sheet);
+  const bounds = adultDateBounds(sheet, 'character');
+  const dateErr = validateAdultDates(sheet, 'character');
   const setAt = sheet.datesSetAt || {};
   const who = (k) => (sheet[k] ? (setAt[k] ? `entered by the player on ${formatDate(setAt[k])}` : 'set by a Storyteller') : 'not set yet');
   const row = (label, value) => (
@@ -976,15 +980,18 @@ function LifeDates({ sheet, setField }) {
       <div className={styles.formGrid}>
         <div className={styles.field}>
           <label>Born</label>
-          <input className={styles.input} type="date" value={sheet.birthDate || ''} onChange={e => setField('birthDate', e.target.value)} />
+          <input className={styles.input} type="date" value={sheet.birthDate || ''} max={bounds.maxBirth} onChange={e => setField('birthDate', e.target.value)} />
           <span className={styles.entrySub}>{who('birthDate')}</span>
         </div>
         <div className={styles.field}>
           <label>Embraced (death day)</label>
-          <input className={styles.input} type="date" value={sheet.deathDate || ''} onChange={e => setField('deathDate', e.target.value)} />
+          <input className={styles.input} type="date" value={sheet.deathDate || ''} min={bounds.minDeath} max={bounds.maxDeath} onChange={e => setField('deathDate', e.target.value)} />
           <span className={styles.entrySub}>{who('deathDate')}</span>
         </div>
       </div>
+      {dateErr && (
+        <p style={{ color: '#ef4444', margin: '8px 0 0', fontSize: 13, fontWeight: 600 }}>{dateErr}</p>
+      )}
       <div style={{ marginTop: 10, maxWidth: 480 }}>
         {row('Apparent age (age at the Embrace)', ages.apparent ?? '?')}
         {row('True age (birth to today)', ages.real ?? '?')}

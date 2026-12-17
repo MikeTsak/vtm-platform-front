@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import api, { formatApiError } from '../../core/api';
 import styles from '../../styles/CharacterSetup.module.css';
 import { normalizeFromFlatAny, normalizeTouchstoneArray } from './sheetShape';
+import { validateAdultDates } from '../../utils/ages';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { PREDATOR_TYPES } from '../../data/predator_types';
 import { trackEvent } from '../../utils/analytics';
@@ -328,6 +329,8 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
 
 
   const save = async () => {
+    const dateErr = validateAdultDates({ birthDate, deathDate }, 'character');
+    if (dateErr) { setErr(dateErr); return; }
     setSaving(true); setErr('');
     try {
     // Start from current selections

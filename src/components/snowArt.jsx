@@ -24,6 +24,7 @@ const BIG = [[1e33, 'decillion'], [1e30, 'nonillion'], [1e27, 'octillion'], [1e2
   [1e18, 'quintillion'], [1e15, 'quadrillion'], [1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million']];
 export function fmtSnow(n) {
   n = Number(n) || 0;
+  if (n < 0) return `-${fmtSnow(-n)}`; // a loss reads like a gain: "-1.715 quintillion"
   if (n >= 1e36) return n.toExponential(3);
   for (const [v, name] of BIG) if (n >= v) return `${(Math.floor((n / v) * 1000) / 1000).toLocaleString('en-US')} ${name}`;
   return Math.floor(n).toLocaleString('en-US');

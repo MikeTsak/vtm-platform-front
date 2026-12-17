@@ -1,5 +1,5 @@
 // Run from back/: npx vitest run --globals --root .. front/src/utils/ages.test.js
-import { vampireAges, retainerAges } from './ages';
+import { vampireAges, retainerAges, validateAdultDates, adultDateBounds } from './ages';
 
 const NOW = new Date('2026-10-30T12:00:00Z');
 
@@ -41,5 +41,28 @@ describe("Crone's Curse", () => {
   it('looks a decade older', () => {
     const g = { sheet: { isGhoul: true, birthDate: '1940-01-01', ghouledDate: '1970-01-01', flaws: [{ name: "Crone's Curse (Errata)" }] } };
     expect(retainerAges(g, NOW).apparent).toBe(40);
+  });
+});
+
+describe('validateAdultDates & adultDateBounds', () => {
+  it('blocks underage characters, Embrace as a minor, and born-today vampires', () => {
+    expect(validateAdultDates({ birthDate: '2026-10-30' }, 'character', NOW)).toMatch(/18/);
+    expect(validateAdultDates({ birthDate: '2026-10-30', deathDate: '2026-10-30' }, 'character', NOW)).toMatch(/18/);
+    expect(validateAdultDates({ birthDate: '1900-05-01', deathDate: '1917-05-01' }, 'character', NOW)).toMatch(/minor/i);
+    expect(validateAdultDates({ birthDate: '1900-05-01', deathDate: '1918-05-01' }, 'character', NOW)).toBeNull();
+  });
+
+  it('blocks underage retainers and ghouls ghouled as minors', () => {
+    expect(validateAdultDates({ birthDate: '2010-01-01' }, 'retainer', NOW)).toMatch(/18/);
+    expect(validateAdultDates({ isGhoul: true, birthDate: '1990-05-01', ghouledDate: '2005-05-01' }, 'retainer', NOW)).toMatch(/minor/i);
+    expect(validateAdultDates({ isGhoul: true, birthDate: '1990-05-01', ghouledDate: '2008-05-01' }, 'retainer', NOW)).toBeNull();
+  });
+
+  it('computes 18+ date picker bounds', () => {
+    expect(adultDateBounds({}, 'character', NOW)).toMatchObject({ maxBirth: '2008-10-30', maxDeath: '2026-10-30' });
+    expect(adultDateBounds({ birthDate: '1990-05-01', deathDate: '2005-01-01' }, 'character', NOW)).toMatchObject({
+      maxBirth: '1987-01-01',
+      minDeath: '2008-05-01',
+    });
   });
 });

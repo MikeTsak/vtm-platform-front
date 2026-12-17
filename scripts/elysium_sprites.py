@@ -2,7 +2,7 @@
 
 Sculpts every creature with VoxelVolume from the sprite-stacking skill
 (https://github.com/danielwh2/sprite-stacking, MIT) and bakes 16 turning
-directions per creature into front/public/voxels/<id>.png plus manifest.json.
+directions per creature into front/public/voxels/<id>.webp (lossless) plus manifest.json.
 
     python -I front/scripts/elysium_sprites.py <skill scripts dir> [out dir] [--sheet check.png]
 
@@ -11,6 +11,7 @@ The skill folder is the one holding articulate.py and views_to_slices.py.
 import json
 import math
 import sys
+import time
 from pathlib import Path
 
 import numpy as np
@@ -27,9 +28,20 @@ H = 46
 CX = CY = (W - 1) / 2
 DIRS = 8
 SCALE = 1
-# poses: standing, two walking steps, two beats of work (arm up, arm down)
-POSES = [('idle', 0, 0), ('walk', 1, 0), ('walk', -1, 0), ('work', 0, 1), ('work', 0, 2)]
-POSE = {'step': 0, 'work': 0, 'legs': False}
+# poses (name, step, work, act, beat): standing, two walking steps, two beats of work (arm up, arm
+# down), then the life in the Haven: dancing at a party, talking with a friend or a customer, fiddling
+# with a machine (the Mental rooms), sitting down to rest (the dorm), squaring off. New rows go at the
+# end, so the old row numbers never move. A body that does not know an act gets step/work for it.
+POSES = [('idle', 0, 0, None, 0), ('walk', 1, 0, None, 0), ('walk', -1, 0, None, 0), ('work', 0, 1, None, 0), ('work', 0, 2, None, 0),
+         ('dance', 1, 1, 'dance', 1), ('dance', -1, 2, 'dance', 2),
+         ('talk', 0, 0, 'talk', 1), ('talk', 0, 2, 'talk', 2),
+         ('tinker', 0, 1, 'tinker', 1), ('tinker', 0, 2, 'tinker', 2),
+         ('rest', 0, 0, 'rest', 1),
+         ('fight', 0, 1, 'fight', 1), ('fight', 0, 2, 'fight', 2)]
+# the directions the page ever shows each act in (front, three-quarter, right, left); the rest stay
+# blank so the sheets stay small. Dance spins through all eight.
+ACT_DIRS = {'talk': (0, 1, 2, 6), 'tinker': (0, 1), 'rest': (0, 1), 'fight': (1, 2, 6)}
+POSE = {'step': 0, 'work': 0, 'legs': False, 'act': None, 'beat': 0, 'acted': False}
 SQUASH = 0.75
 INK = (20, 16, 24)
 
@@ -55,12 +67,30 @@ def humanoid(v, skin, shirt, pants, *, s=1.0, g=1.0, robe=None, shoes=C('#3a2a20
     hip, sh = 11 * s, 22 * s
     lx = 2.3 * g
     st, wk = POSE['step'], POSE['work']
+    act, beat = POSE['act'], POSE['beat']
+    if act:  # a body with arms acts it out itself; the builder's own work beats stay down
+        POSE['acted'] = True
+        POSE['work'] = wk = 0
+    sit = act == 'rest'
+    if sit:  # sat on the floor: everything above the hips comes down, and a tired slump
+        drop = hip - 4.5
+        hip, sh = hip - drop, sh - drop
+        hunch += 1.5
     POSE['legs'] = True
-    if robe is None:
+    if robe is None and sit:
+        for sx in (-1, 1):  # thighs forward, shins down, feet flat in front
+            knee = (CX + sx * lx, CY + 4.5 * s, hip + 0.5)
+            v.tapered_limb((CX + sx * lx * 0.9, CY, hip), knee, 2.0 * g, 1.8 * g, pants)
+            v.tapered_limb(knee, (CX + sx * lx, CY + 5.0 * s, 1.5), 1.8 * g, 1.6 * g, pants)
+            v.ellipsoid(CX + sx * lx, CY + 5.9 * s, 1.0, 1.6 * g, 2.4, 1.1, shoes)
+    elif robe is None:
         for sx in (-1, 1):
             fy = CY + sx * st * 1.8  # the feet swing forward and back
-            v.tapered_limb((CX + sx * lx, fy, 1.5), (CX + sx * lx * 0.9, CY, hip), 1.6 * g, 2.0 * g, pants)
-            v.ellipsoid(CX + sx * lx, fy + 0.9, 1.0, 1.6 * g, 2.4, 1.1, shoes)
+            lift = 2.0 if act == 'dance' and sx == (1 if beat == 2 else -1) else 0  # a heel kicked up
+            if act == 'fight':
+                fy = CY + sx * 1.4  # a boxer's stance
+            v.tapered_limb((CX + sx * lx, fy, 1.5 + lift), (CX + sx * lx * 0.9, CY, hip), 1.6 * g, 2.0 * g, pants)
+            v.ellipsoid(CX + sx * lx, fy + 0.9, 1.0 + lift, 1.6 * g, 2.4, 1.1, shoes)
     else:
         for z in range(0, int(hip) + 3):
             r = 4.8 * g - (z / hip) * 1.0 * g
@@ -73,6 +103,12 @@ def humanoid(v, skin, shirt, pants, *, s=1.0, g=1.0, robe=None, shoes=C('#3a2a20
     for sx in (-1, 1):
         shp = (CX + sx * 4.8 * g, ty, sh - 1)
         up = hold == 'both' or (hold == 'r' and sx == 1)
+        hand = _act_hand(act, beat, sx, g, s, ty, sh, hip, lx)
+        if hand:
+            v.tapered_limb(shp, hand, 1.6 * g, 1.3 * g, arm)
+            v.ellipsoid(*hand, 1.3, 1.3, 1.3, skin)
+            hands.append(hand)
+            continue
         if hold == 'cross' and not (sx == 1 and wk):  # arms folded across the chest
             elbow = (CX + sx * 5.4 * g, ty + 1.4, sh - 6.5 * s)
             hand = (CX - sx * 2.8 * g, ty + 3.9 * g, sh - (5.6 if sx < 0 else 4.6) * s)
@@ -89,6 +125,14 @@ def humanoid(v, skin, shirt, pants, *, s=1.0, g=1.0, robe=None, shoes=C('#3a2a20
             v.ellipsoid(*hand, 1.3, 1.3, 1.2, skin)
             hands.append(hand)
             continue
+        if hold == 'up' and sx == 1 and not wk:  # a long arm thrown up and over the head (Karagiozis)
+            elbow = (CX + 6.6 * g, ty - 1.0, sh + 8 * s)
+            hand = (CX + 3.4 * g, ty + 3.6, sh + 12 * s)
+            v.tapered_limb(shp, elbow, 1.5 * g, 1.4 * g, arm)
+            v.tapered_limb(elbow, hand, 1.4 * g, 1.3 * g, arm)
+            v.ellipsoid(*hand, 1.5, 1.5, 1.4, skin)
+            hands.append(hand)
+            continue
         if sx == 1 and wk == 1:  # work: the right arm swings up ...
             hand = (CX + 4.4 * g, CY + 2.5, sh + 4 * s)
         elif sx == 1 and wk == 2:  # ... and down in front
@@ -101,9 +145,35 @@ def humanoid(v, skin, shirt, pants, *, s=1.0, g=1.0, robe=None, shoes=C('#3a2a20
         v.ellipsoid(*hand, 1.3, 1.3, 1.3, skin)
         hands.append(hand)
     head = (CX, CY - hunch * 1.4 + hunch * 0.8, sh + hr + 0.6 - hunch)
+    if act == 'talk':  # the head tips one way, then the other, as people do mid-sentence
+        head = (head[0] + (0.6 if beat == 1 else -0.6), head[1], head[2])
+    elif act == 'tinker':  # eyes on the work
+        head = (head[0], head[1] + 0.8, head[2] - 0.8)
     v.ellipsoid(CX, ty, sh + 0.8, 1.5, 1.5, 1.4, skin)
     v.ellipsoid(*head, hr, hr * 0.95, hr * 1.05, skin)
     return {'head': head, 'hr': hr, 'l': hands[0], 'r': hands[1], 'sh': sh, 'hip': hip, 'g': g, 'ty': ty}
+
+
+def _act_hand(act, beat, sx, g, s, ty, sh, hip, lx):
+    """Where a hand goes for an act (sx: -1 left, 1 right; +y is the front), or None."""
+    if act == 'dance':  # hands in the air, then arms flung out wide, on the beat
+        if beat == 1:
+            return (CX + sx * 4.6 * g, ty + 0.8, sh + 8 * s)
+        return (CX + sx * 7.4 * g, ty + 1.0, sh + 0.5 * s)
+    if act == 'talk':  # beat 1: one hand up making the point; beat 2: both open, "you see?"
+        if beat == 1:
+            return (CX + 3.0 * g, ty + 4.6, sh - 2.5 * s) if sx == 1 else (CX - 5.6 * g, ty + 0.6, hip + 0.5)
+        return (CX + sx * 4.8 * g, ty + 4.0, hip + 3.5 * s)
+    if act == 'tinker':  # both hands busy in front, one up while the other goes down
+        hi = sx == (1 if beat == 1 else -1)
+        return (CX + sx * 1.8 * g, ty + 4.8, hip + (4.6 if hi else 3.0) * s)
+    if act == 'rest':  # hands on the knees
+        return (CX + sx * lx * 1.1, CY + 4.0 * s, hip + 1.6)
+    if act == 'fight':  # fists up; on the second beat the right one goes in
+        if sx == 1 and beat == 2:
+            return (CX + 1.6 * g, ty + 8.0, sh - 1.0 * s)
+        return (CX + sx * 2.0 * g, ty + 4.4, sh - 1.5 * s)
+    return None
 
 
 def eyes(v, P, col=C('#1c1418'), gap=1.6, glow=False, dz=0.4):
@@ -161,16 +231,22 @@ def cape(v, P, col, low=2.0, wide=1.0):
         v.box(CX - half, CX + half, P['ty'] - 3.6 * g, P['ty'] - 2.6 * g, z, z, col)
 
 
-def quadruped(v, fur, *, length=9.0, height=8.0, girth=3.2, leg=1.4, legs_col=None):
+def quadruped(v, fur, *, length=9.0, height=8.0, girth=3.2, leg=1.4, legs_col=None, lies=True):
     """A four-legged body along y, head end at +y. Returns the shoulder point."""
-    z = height + girth * 0.4
+    lie = lies and POSE['act'] == 'rest'  # lies=False: parts hung at fixed heights would float
+    z = girth * 0.9 + 0.5 if lie else height + girth * 0.4  # resting: belly on the floor
     v.ellipsoid(CX, CY, z, girth, length * 0.55, girth * 0.9, fur)
     for sx in (-1, 1):
         for sy in (-1, 1):
             top = (CX + sx * girth * 0.6, CY + sy * length * 0.35, z - 1)
+            if lie:  # legs folded under, paws peeking out
+                v.ellipsoid(CX + sx * girth * 0.9, CY + sy * length * 0.35 + 1.2, 1.0, leg * 1.1, leg * 2.0, 1.0, legs_col or fur)
+                continue
             swing = POSE['step'] * sx * sy * 1.6  # diagonal pairs move together
             v.tapered_limb(top, (CX + sx * girth * 0.65, CY + sy * length * 0.38 + swing, 0.8), leg * 1.2, leg, legs_col or fur)
     POSE['legs'] = True
+    if lie:
+        POSE['acted'] = True
     return (CX, CY + length * 0.45, z + girth * 0.4)
 
 
@@ -388,7 +464,7 @@ def demeter():
 def cerberus():
     v = vol()
     fur, head, dark, muzzle = C('#4a3a44'), C('#6e5866'), C('#2a2028'), C('#a8909c')
-    quadruped(v, fur, length=10, height=7, girth=4.2, leg=1.8)
+    quadruped(v, fur, length=10, height=7, girth=4.2, leg=1.8, lies=False)
     for dx, turn in ((-5.2, -1), (0, 0), (5.2, 1)):
         hx, hy, hz = CX + dx, CY + 6.5 - abs(dx) * 0.25, 18.5 - abs(dx) * 0.3
         v.tapered_limb((CX + dx * 0.35, CY + 3, 11), (hx, hy - 1, hz - 1), 2.0, 1.6, fur)
@@ -1423,7 +1499,8 @@ NEW2 = {
     # Νεοελληνική λαογραφία
     'digenis': figure('#d0956a', '#6a2a2a', '#3a3a3a', s=1.15, g=1.45, beard=('#2a1a12', 4), hair='#2a1a12', head=('helmet:#8a8a9a',), props=('hammer:#6a4a2a',), extras=('cape:#3a2a5a',)),
     'gorgona': mermaid('#e8d0c0', '#2a8a8a', '#e8c050'),
-    'karagiozis': figure('#d8a07a', '#c8302c', '#3a3a5a', g=0.95, hunch=2.5, hair='#1a1210', eyes_=('#1a1210', False), head=('cap:#2a2a2a',), extras=('belt:#e9b73c',)),
+    'karagiozis': figure('#f0c2ae', '#4a9a5a', '#f0c2ae', g=0.95, hr=4.5, hunch=2.5, hold='up', shoes=C('#f0c2ae'), head=('nose:#f0b0a0',),
+                         eyes_=('#141014', False), after=lambda v, P: _karagiozis(v, P)),
     'hatziavatis': figure('#e0b090', '#3a6a3a', robe='#2a4a2a', g=1.0, beard=('#6a6a6a', 2), head=('cap:#c8302c',), props=('book:#5a3a1a',)),
     'veligekas': figure('#e0b090', '#f2efe8', '#2a2a2a', g=1.2, beard=('#2a1a12', 2), head=('cap:#a02a2a',), props=('sword',), extras=('belt:#c8302c', 'sash:#e9b73c')),
     'baboulas': figure('#6a6070', '#342a32', robe='#262026', s=1.15, g=1.35, hunch=2, eyes_=('#ffd23a', True), head=('hood:#262026',), extras=('sack:#5a4a32', 'claws')),
@@ -1726,6 +1803,44 @@ def _ravnos(v, P):  # red houndstooth jacket over a black tee, black and red pai
     curls(v, P, C('#120c0e'))
 
 
+KG_SKIN, KG_GREEN = C('#f0c2ae'), C('#4a9a5a')
+
+
+def _karagiozis(v, P):  # the shadow puppet: bald with a black tuft, huge eyes, long nose, red cheek, a long jointed arm,
+    sh, hip, ty, g = P['sh'], P['hip'], P['ty'], P['g']  # a hump, a patched green vest and shorts, bare legs and feet
+    hx, hy, hz = P['head']
+    r = P['hr']
+    dark, yellow, red, ink = C('#2c6a3a'), C('#f2d040'), C('#d8344a'), C('#141014')
+    v.ellipsoid(CX, ty - 3.0, sh - 2.5, 3.4 * g, 2.2, 3.2, KG_GREEN)  # the hump
+    recolor(v, KG_SKIN, lambda x, y, z: KG_GREEN if hip - 4 <= z <= hip + 1 and abs(x - CX) <= 4.3 else None)  # shorts
+    # the arm's rivets, as on the leather puppet: shoulder, upper arm, elbow, forearm
+    elbow, hand = (CX + 6.6 * g, ty - 1.0, sh + 8), P['r']
+    joints = [(CX + 4.8 * g, ty, sh - 1), (CX + 5.7 * g, ty - 0.5, sh + 3.5), elbow,
+              tuple((a + b) / 2 for a, b in zip(elbow, hand))]
+    recolor(v, KG_GREEN, lambda x, y, z: dark if z > sh - 2 and any(
+        (x - jx) ** 2 + (y - jy) ** 2 + (z - jz) ** 2 < 2.2 for jx, jy, jz in joints) else None)
+    # the vest: yellow trim down both edges, a white shirt with a chain between, a red patch, a red sash
+    front(v, CX - 1.3, CX + 1.3, hip + 2, sh - 0.5, WHITE, only=(KG_GREEN,))
+    for z in range(int(hip + 2), int(sh)):
+        front(v, CX, CX, z, z, ink if z % 2 else WHITE, only=(WHITE,))
+    front(v, CX - 2.2, CX - 1.6, hip + 2, sh - 0.5, yellow, only=(KG_GREEN,))
+    front(v, CX + 1.6, CX + 2.2, hip + 2, sh - 0.5, yellow, only=(KG_GREEN,))
+    front(v, CX - 3.6, CX - 2.8, sh - 4, sh - 3, red, only=(KG_GREEN,))
+    front(v, CX - 4.2, CX + 4.2, hip + 0.5, hip + 1.5, C('#8a2a3a'), only=(KG_GREEN,))
+    # the shorts' patches, stitched
+    front(v, CX - 3.4, CX - 1.6, hip - 3, hip - 1, red, only=(KG_GREEN,))
+    front(v, CX + 1.6, CX + 3.4, hip - 2, hip - 0.5, yellow, only=(KG_GREEN,))
+    front(v, CX - 2.5, CX - 2.5, hip - 3, hip - 1, ink, only=(red,))
+    # the head: bald and pink, a black tuft on the crown curling back, big white eyes,
+    # a red cheek, a black moustache under the nose
+    v.ellipsoid(hx, hy - r * 0.45, hz + r * 0.75, r * 0.5, r * 0.5, r * 0.35, ink)
+    v.tapered_limb((hx, hy - r * 0.8, hz + r * 0.5), (hx, hy - r - 2.2, hz + r * 0.1), 0.9, 0.5, ink)
+    for sx in (-1, 1):
+        front(v, hx + sx * 2.6, hx + sx * 2.6, hz + 0.4, hz + 1.2, WHITE, only=(KG_SKIN,))
+        front(v, hx + sx * 2.6 - 0.5, hx + sx * 2.6 + 0.5, hz - 1.4, hz - 0.6, C('#e03a3a'), only=(KG_SKIN,))
+    front(v, hx - 1.4, hx + 1.4, hz - 1.6, hz - 1.6, ink, only=(KG_SKIN,))
+
+
 CLANS = {
     'brujah': figure('#d8a07a', '#7a4a2c', '#2a2c38', hair='#1a1210', back=0.8, beard=('#2a1c14', 1.4), head=('aviators:#2a3a50',),
                      shoes=C('#2a1c14'), after=_brujah),
@@ -1804,6 +1919,19 @@ CREATURES = {f.__name__: f for f in (
 CREATURES.update(NEW)
 CREATURES.update(NEW2)
 CREATURES.update(CLANS)
+
+
+def _periptero(v, P):  # the kiosk man on the street over the Haven: a thick grey moustache under the nose
+    hx, hy, hz = P['head']
+    front(v, hx - 2.0, hx + 2.0, hz - 1.5, hz - 1.5, C('#4a4540'), only=(P['skin'],))
+    r = P['hr']
+    for sx in (-1, 1):  # grey hair left round the sides, the crown bald
+        v.ellipsoid(hx + sx * r * 0.82, hy - 0.6, hz + 0.6, 1.0, r * 0.75, 1.4, C('#9a948c'))
+
+
+# not a resident: the kiosk keeper on the street (Haven only). Kept last so no one else's atlas cell moves.
+CREATURES['periptero'] = figure('#eab48c', '#7a5236', '#4a4a50', g=1.15, hr=4.1, head=('bald', 'glasses:#1e1e22'),
+                                props=('book:#efe9dc',), extras=('scarf:#8a2a2a',), sleeves='#6a4630', shoes=C('#2a1c14'), after=_periptero)
 
 
 # ---- baking ------------------------------------------------------------------
@@ -1892,16 +2020,27 @@ def outline(frame):
 def bake(make):
     """Every pose x every direction of one resident: rows are POSES, columns DIRS."""
     rows = []
-    for name, step, work in POSES:
-        POSE.update(step=step, work=work, legs=False)
+    for name, step, work, act, beat in POSES:
+        POSE.update(step=step, work=work, legs=False, act=act, beat=beat, acted=False)
         v = make()
-        if not POSE['legs'] and (step == -1 or work == 1):  # no legs to move: a little hop
-            for arr in (v.occ, v.rgb, v.emi, v.mat):
+        arrs = (v.occ, v.rgb, v.emi, v.mat)
+        if not POSE['legs'] and ((beat == 1 and act == 'dance') if act else (step == -1 or work == 1)):  # no legs: a little hop
+            for arr in arrs:
                 arr[1:] = arr[:-1].copy()
                 arr[0] = 0
+        if act == 'rest' and not POSE['acted']:  # a body that cannot sit settles: squashed down to 80%
+            src = (np.arange(v.H) / 0.8).astype(int)
+            keep = src < v.H
+            for arr in arrs:
+                squashed = np.zeros_like(arr)
+                squashed[keep] = arr[src[keep]]
+                arr[...] = squashed
         v.bevel_edges()
         row = []
         for k in range(DIRS):
+            if act in ACT_DIRS and k not in ACT_DIRS[act]:  # never shown from here: leave it blank
+                row.append(Image.new('RGBA', (FW, FH)))
+                continue
             theta = 2 * math.pi * k / DIRS
             rgba = lit(v, theta)
             frame = Image.new('RGBA', (FW, FH))
@@ -1932,6 +2071,11 @@ def bake(make):
     return out, fh, top
 
 
+# lossless WebP: the same pixels as PNG at a quarter of the bytes (12.8 MB -> 3.1 MB measured, 12-2026)
+EXT = 'webp'
+SAVE = {'lossless': True, 'method': 6}
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
@@ -1941,18 +2085,22 @@ def main():
     order = list(CREATURES)
     cols = 16
     thumbs = Image.new('RGBA', (FW * cols, FH * ((len(order) + cols - 1) // cols)))
-    old_thumbs = Image.open(OUT / 'thumbs.png') if only and (OUT / 'thumbs.png').exists() else None
+    old_thumbs = Image.open(OUT / f'thumbs.{EXT}') if only and (OUT / f'thumbs.{EXT}').exists() else None
     for i, name in enumerate(order):
         cell = ((i % cols) * FW, (i // cols) * FH)
         if only and name not in only and old_thumbs is not None:
             thumbs.paste(old_thumbs.crop((*cell, cell[0] + FW, cell[1] + FH)), cell)
             continue
         sheet, fh, top = bake(CREATURES[name])
-        sheet.save(OUT / f'{name}.png', optimize=True)
-        manifest['creatures'][name] = {'fh': fh, 'ax': FW // 2, 'ay': FH - 2 - GROUND // 2 - top, 'i': i}
-        thumbs.paste(sheet.crop((FW, 0, FW * 2, fh)), (cell[0], cell[1] + top))  # a three-quarter view
+        sheet.save(OUT / f'{name}.{EXT}', **SAVE)
+        tq = sheet.crop((FW, 0, FW * 2, fh))  # a three-quarter view
+        # ht: the row in the thumb where the figure starts, so a small round icon can frame the head
+        manifest['creatures'][name] = {'fh': fh, 'ax': FW // 2, 'ay': FH - 2 - GROUND // 2 - top, 'i': i, 'ht': top + (tq.getbbox() or (0, 0))[1]}
+        thumbs.paste(tq, (cell[0], cell[1] + top))
     manifest['thumb']['cols'] = cols
-    thumbs.save(OUT / 'thumbs.png', optimize=True)
+    manifest['ext'] = EXT
+    manifest['v'] = int(time.time())  # the page asks for <id>.webp?v=..: the server caches images for a year
+    thumbs.save(OUT / f'thumbs.{EXT}', **SAVE)
     man_path.write_text(json.dumps(manifest, separators=(',', ':')))
     if SHEET:
         img = Image.new('RGBA', thumbs.size, (58, 62, 74, 255))

@@ -5,7 +5,7 @@ import styles from '../../styles/RetainersView.module.css';
 import Avatar from '../../components/Avatar';
 import { GhoulStateBadge } from '../feeding/GhoulUpkeep';
 import { DISCIPLINES, iconPath } from '../../data/disciplines';
-import { retainerAges, formatDate } from '../../utils/ages';
+import { retainerAges, formatDate, adultDateBounds, validateAdultDates } from '../../utils/ages';
 import TrackerBlock from './TrackerBlock';
 import { allSelectableAdvantages } from '../../data/merits_flaws_retainers';
 import { generateGreekName } from '../../utils/nameGenerator';
@@ -392,6 +392,8 @@ function CoterieBloodBox({ sheet, retainer, coterie, character, isAdmin, saving,
 // stored sheet whose filled dates can no longer be changed (null for a Storyteller).
 function RetainerDates({ sheet, onChange, locked }) {
   const isLocked = (k) => !!(locked && locked[k]);
+  const bounds = adultDateBounds(sheet, 'retainer');
+  const dateErr = validateAdultDates(sheet, 'retainer');
   const label = { fontSize: '12px', fontWeight: 'bold', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: '2px' };
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '24px' }}>
@@ -399,7 +401,7 @@ function RetainerDates({ sheet, onChange, locked }) {
         <label style={label} htmlFor="retainer-birth">Born</label>
         <input id="retainer-birth" type="date" className={styles.inputStitch} value={sheet.birthDate || ''}
           disabled={isLocked('birthDate')}
-          max={sheet.isGhoul ? (sheet.ghouledDate || undefined) : undefined}
+          max={bounds.maxBirth}
           onChange={e => onChange({ birthDate: e.target.value })} />
       </div>
       {sheet.isGhoul && (
@@ -407,9 +409,15 @@ function RetainerDates({ sheet, onChange, locked }) {
           <label style={label} htmlFor="retainer-ghouled">Day of ghouling</label>
           <input id="retainer-ghouled" type="date" className={styles.inputStitch} value={sheet.ghouledDate || ''}
             disabled={isLocked('ghouledDate')}
-            min={sheet.birthDate || undefined}
+            min={bounds.minGhouled}
+            max={bounds.maxGhouled}
             onChange={e => onChange({ ghouledDate: e.target.value })} />
         </div>
+      )}
+      {dateErr && (
+        <p style={{ gridColumn: '1 / -1', margin: 0, fontSize: '13px', fontWeight: 600, color: '#ef4444' }}>
+          {dateErr}
+        </p>
       )}
       {locked && <p style={{ gridColumn: '1 / -1', margin: 0, fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>
         Each date can be set once. After that, only a Storyteller can change it.
@@ -521,6 +529,9 @@ const InlinePowerSelection = ({ disciplineName, onSelect, onCancel, noMargin, ow
 const getValidationErrors = (draftSheet, tier) => {
   if (!draftSheet) return [];
   const errors = [];
+
+  const dateErr = validateAdultDates(draftSheet, 'retainer');
+  if (dateErr) errors.push(dateErr);
 
   const attrCounts = { 4: 0, 3: 0, 2: 0, 1: 0, 0: 0 }; // Tier 4: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0, 0: 0 }
   const skillCounts = { 4: 0, 3: 0, 2: 0, 1: 0 }; // Tier 4: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 }
@@ -1561,8 +1572,11 @@ export default function RetainersView() {
     }
   };
   const handleSaveDates = async () => {
+    const candidate = { ...selectedRetainer.sheet, ...datesDraft };
+    const dateErr = validateAdultDates(candidate, 'retainer');
+    if (dateErr) { alert(dateErr); return; }
     if (!isAdminBypass && !window.confirm('Dates can only be set once. After saving, only a Storyteller can change them. Save?')) return;
-    if (await saveSelectedSheet({ ...selectedRetainer.sheet, ...datesDraft }, 'Failed to save the dates')) setDatesDraft(null);
+    if (await saveSelectedSheet(candidate, 'Failed to save the dates')) setDatesDraft(null);
   };
 
   // A ghoul with no Discipline from its domitor (new, or reset by the
