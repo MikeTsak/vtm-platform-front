@@ -20,6 +20,8 @@ import css from '../styles/SnowGame.module.css';
 const SnowCasino = lazy(() => import('./SnowCasino'));
 // Κάλαντα (the haven-to-haven rhythm game): its own chunk too, fetched only on a carol day
 const SnowCarols = lazy(() => import('./SnowCarols'));
+// Η Πύλη του Ηλυσίου (the strike's inspection puzzle with stakes): its own chunk, fetched only while the strike is on
+const SnowElysium = lazy(() => import('./SnowElysium'));
 
 const FLUSH_MS = 1000;
 const MAX_FX = 14;
@@ -216,6 +218,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
 
   const casinoOn = !!(gs?.casino?.open || gs?.casino?.bj);
   const carolsOn = !!gs?.carols?.open;
+  const elyOn = !!gs?.ely;
   const run = useCallback((fn) => (chain.current = chain.current.then(fn, fn)), []);
 
   const flush = useCallback(() => run(async () => {
@@ -411,6 +414,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
           <span><b>{gs.live.name}</b> {gs.live.desc} <small>{Math.max(1, Math.ceil((gs.live.until_ms - Date.now()) / 60000))} min left</small></span>
         </div>
       )}
+      {gs.strike && <StrikeCard strike={gs.strike} run={run} setGs={setGs} onToast={onToast} practice={gs.practice} />}
       {goal && <GoalCard goal={goal} run={run} setGs={setGs} setGoal={setGoal} onToast={onToast} practice={gs.practice} />}
       <p className={css.ticker} aria-live="off" onClick={() => setTick((n) => n + 1)} title="Tap for the next one"><span key={line}>{line}</span></p>
       <div className={css.layout}>
@@ -507,6 +511,11 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
                 <span className="material-symbols-outlined">music_note</span> Κάλαντα
               </button>
             )}
+            {elyOn && (
+              <button type="button" role="tab" aria-selected={tab === 'ely'} className={`${css.elyTab} ${tab === 'ely' ? css.tabOn : ''}`} onClick={() => setTab('ely')}>
+                <span className="material-symbols-outlined">castle</span> Το Ηλύσιο
+              </button>
+            )}
           </div>
           {err && <p className={css.err}>{err}</p>}
 
@@ -588,6 +597,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
           {tab === 'badges' && <BadgesPanel gs={gs} run={run} setGs={setGs} onToast={onToast || (() => {})} />}
           {tab === 'casino' && casinoOn && <Suspense fallback={null}><SnowCasino gs={gs} live={balance} setGs={setGs} run={run} sound={sound} onLeave={() => setTab('helpers')} /></Suspense>}
           {tab === 'carols' && carolsOn && <Suspense fallback={null}><SnowCarols gs={gs} setGs={setGs} run={run} sound={sound} onToggleSound={onToggleSound} onLeave={() => setTab('helpers')} /></Suspense>}
+          {tab === 'ely' && elyOn && <Suspense fallback={null}><SnowElysium gs={gs} setGs={setGs} run={run} sound={sound} onLeave={() => setTab('helpers')} /></Suspense>}
           {tab === 'board' && <CourtPanel gs={gs} run={run} setGs={setGs} onToast={onToast || (() => {})} />}
         </section>
       </div>
@@ -669,6 +679,51 @@ const Orbit = memo(function Orbit({ counts, flurry }) {
 });
 
 const LIVE_ICON = { storm: 'storm', golden_rain: 'star', goblins: 'pest_control' };
+
+const STRIKE_TIME = new Intl.DateTimeFormat('el-GR', { weekday: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens' });
+
+// The Helpers' strike: join the union (dues, kept until it is over), watch it grow toward the pay
+// tiers, then take the dues back plus the union's share. Server rules: services/snowGame.js.
+function StrikeCard({ strike: k, run, setGs, onToast, practice }) {
+  const act = (path, ok) => run(async () => {
+    try {
+      const { data } = await api.post(path);
+      setGs(data);
+      onToast(typeof ok === 'function' ? ok(data) : ok);
+    } catch (e) { onToast(formatApiError(e, 'Not now.')); }
+  });
+  const pct = (x) => `${Math.round(x * 100)}%`;
+  const title = k.phase === 'open' ? `Απεργία των Helpers: ${STRIKE_TIME.format(new Date(k.from_ms))}, για το Ηλύσιο του Κίωνα Φραγκαή` : k.phase === 'on' ? 'ΑΠΕΡΓΙΑ! Οι Helpers είναι στο Ηλύσιο του Κίωνα Φραγκαή' : 'Η απεργία τελείωσε';
+  return (
+    <div className={`${css.paper} ${css.goal}`}>
+      <div className={css.goalHead}>
+        <span className="material-symbols-outlined">{k.phase === 'on' ? 'front_hand' : 'groups'}</span>
+        <b>{title}</b>
+        <small>{k.phase === 'over' ? 'ταμείο' : `${k.members} / ${k.players} μέλη`}</small>
+      </div>
+      {k.phase !== 'over' && (
+        <>
+          <div className={css.goalBar} role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(k.share * 100)}><i style={{ width: `${Math.min(100, k.share * 100)}%` }} /></div>
+          <small>
+            Το Σωματείο έχει {pct(k.share)} των παικτών. {k.tiers.map((t) => `${pct(t.share)} μέλη: η απεργία πληρώνει ${pct(t.pay)}`).join(' · ')}.
+            {' '}Τώρα πληρώνει {pct(k.pay)} της παραγωγής. Κλικ και κάλαντα δουλεύουν κανονικά.
+          </small>
+        </>
+      )}
+      {k.phase === 'open' && !k.joined && !practice && (
+        <button type="button" className={css.bigBtn} onClick={() => act('/snow/strike/join', 'Γράφτηκες στο Σωματείο!')} disabled={k.dues < k.dues_min}>
+          Γράψου μέλος: συνδρομή {fmtSnow(k.dues)} snow ({pct(k.dues_pct)})
+        </button>
+      )}
+      {k.joined && k.phase !== 'over' && <small>Είσαι μέλος. Η συνδρομή σου ({fmtSnow(k.paid)} snow) γυρίζει πίσω μετά την απεργία, με πρόσθετο {pct(k.share)}.</small>}
+      {k.phase === 'over' && k.joined && !k.claimed && (
+        <button type="button" className={css.bigBtn} onClick={() => act('/snow/strike/claim', (d) => `Το ταμείο πλήρωσε! +${fmtSnow(d.reward)} snow`)}>
+          Πάρε το ταμείο: +{fmtSnow(k.refund)} snow
+        </button>
+      )}
+    </div>
+  );
+}
 
 // The city goal: everyone's snow since it started; when it is reached each player claims a share once.
 function GoalCard({ goal, run, setGs, setGoal, onToast, practice }) {

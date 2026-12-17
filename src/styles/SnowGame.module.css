@@ -269,6 +269,13 @@
 .tabs .carolTab.tabOn { color: #0b1a33; background: #7dd3fc; }
 .carolTab :global(.material-symbols-outlined) { font-size: 20px; }
 .tabs:has(.carolTab) .casinoTab, .tabs:has(.casinoTab) .carolTab { flex-basis: calc(50% - 6px); }
+/* Η Πύλη του Ηλυσίου (only while the Helpers' strike is on): its own row, picket-sign red */
+.tabs .elyTab {
+  flex-basis: 100%; display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: #fff3f0; background: #8b1a1a; border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink), inset 0 0 0 2px #f4a69b;
+}
+.tabs .elyTab.tabOn { color: #3a0a0a; background: #f4a69b; }
+.elyTab :global(.material-symbols-outlined) { font-size: 20px; }
 
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .row {

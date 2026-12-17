@@ -148,7 +148,38 @@ function LiveControls() {
           <div style={{ alignSelf: 'end' }}><button type="submit" style={btnMain}>{g ? 'Replace goal' : 'Set goal'}</button></div>
         </form>
       </div>
+      <StrikeCard strike={st.strike} post={post} />
       {msg && <div aria-live="polite" style={{ gridColumn: '1 / -1', color: 'var(--text-secondary)' }}>{msg}</div>}
+    </div>
+  );
+}
+
+// The Helpers' strike: the union opens, the strike runs (helpers paid only the tier's share), then it ends.
+// Times are typed in this browser's clock (Athens for the storytellers); changing them keeps the members.
+const local = (ms) => (ms ? new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '');
+function StrikeCard({ strike: k, post }) {
+  const [f, setF] = useState({ open: local(k?.open_ms), from: local(k?.from_ms), until: local(k?.until_ms), close: local(k?.close_ms) });
+  const ms = (v) => new Date(v).getTime();
+  return (
+    <div style={card}>
+      <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Helpers' strike</h3>
+      <div style={sub}>
+        {k ? <>Union opens {DAY.format(new Date(k.open_ms))}; strike {DAY.format(new Date(k.from_ms))} to {DAY.format(new Date(k.until_ms))}; the Elysium closes {DAY.format(new Date(k.close_ms ?? k.until_ms))}. {k.members} of {k.players} playing characters joined: pay {Math.round(k.pay * 100)}%.</>
+          : 'Players join a union for a dues payment; the more join, the better the strike pays. After it they take the dues back with the union share on top.'}
+      </div>
+      <form
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.6rem' }}
+        onSubmit={(e) => { e.preventDefault(); post('/admin/snow/strike', { open_ms: ms(f.open), from_ms: ms(f.from), until_ms: ms(f.until), close_ms: f.close ? ms(f.close) : undefined }, 'Strike saved.'); }}
+      >
+        <label style={field}>Union opens<input style={input} type="datetime-local" required value={f.open} onChange={(e) => setF({ ...f, open: e.target.value })} /></label>
+        <label style={field}>Strike starts<input style={input} type="datetime-local" required value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} /></label>
+        <label style={field}>Strike ends<input style={input} type="datetime-local" required value={f.until} onChange={(e) => setF({ ...f, until: e.target.value })} /></label>
+        <label style={field}>Elysium closes (blank: strike end)<input style={input} type="datetime-local" value={f.close} onChange={(e) => setF({ ...f, close: e.target.value })} /></label>
+        <div style={{ alignSelf: 'end', display: 'flex', gap: '0.5rem' }}>
+          <button type="submit" style={btnMain}>{k ? 'Save times' : 'Set strike'}</button>
+          {k && <button type="button" style={btn} onClick={() => post('/admin/snow/strike', { clear: true }, 'Strike removed.')}>Remove</button>}
+        </div>
+      </form>
     </div>
   );
 }
