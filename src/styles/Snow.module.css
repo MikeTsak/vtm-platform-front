@@ -210,5 +210,11 @@
   border: 2px solid #1e1b2e; border-radius: 10px 8px 11px 7px; box-shadow: 2px 2px 0 #1e1b2e;
 }
 .casinoX { border: 0; background: none; color: #fff7d6; cursor: pointer; padding: 2px; display: inline-flex; }
+/* Haven strip: the Haven's own look (near-black, one signal-yellow accent, square edges, no glow) */
+.havenNews { background: #111; border-radius: 0; box-shadow: inset 0 0 0 2px #ffcc00, 4px 4px 0 #1e1b2e; color: #f2f2f2; }
+.havenNews > :global(.material-symbols-outlined) { color: #ffcc00; }
+.havenNews b { color: #ffcc00; text-shadow: none; }
+.havenNews .casinoGo { background: #ffcc00; border-radius: 0; }
+.havenNews .casinoX { color: #f2f2f2; }
 @keyframes casinoIn { from { transform: translate(-50%, -30px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .casinoNews { animation: none; } }

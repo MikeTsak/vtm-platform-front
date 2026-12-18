@@ -108,11 +108,12 @@ const BUFF_TOAST = {
 
 // Κάλαντα at my haven (GET /snow/me `carolers`: names of who sang there since I last looked).
 const carolLine = (names) => `Κάλαντα στο haven σου! ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` και άλλοι ${names.length - 3}` : ''} ${names.length === 1 ? 'σου τα είπε' : 'σου τα είπαν'}.`;
-// The casino announcement shows once per (Athens) day until dismissed or followed.
+// The casino and Haven announcements each show once per (Athens) day until dismissed or followed.
 const CASINO_KEY = 'snow_casino_seen';
+const HAVEN_KEY = 'snow_haven_seen';
 const athensDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens' }).format(new Date());
-const readCasinoSeen = () => { try { return localStorage.getItem(CASINO_KEY); } catch { return null; } };
-const markCasinoSeen = () => { try { localStorage.setItem(CASINO_KEY, athensDay()); } catch { /* private mode */ } };
+const readSeen = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+const markSeen = (key) => { try { localStorage.setItem(key, athensDay()); } catch { /* private mode */ } };
 
 export default function Snowfall() {
   const { enabled } = useSnow();
@@ -128,7 +129,8 @@ export default function Snowfall() {
   const [muted, setMuted] = useState(() => readFlag(MUTE_KEY));
   const [open, setOpen] = useState(false);
   const [startTab, setStartTab] = useState(null);
-  const [casinoSeen, setCasinoSeen] = useState(() => readCasinoSeen());
+  const [casinoSeen, setCasinoSeen] = useState(() => readSeen(CASINO_KEY));
+  const [havenSeen, setHavenSeen] = useState(() => readSeen(HAVEN_KEY));
   const [away, setAway] = useState(null);
   const [gifts, setGifts] = useState([]);        // snow gifts received since last seen: [{ from: name | null (secret admirer), landed }]
   const [toast, setToast] = useState(null);      // { key, text }
@@ -521,8 +523,20 @@ export default function Snowfall() {
         <div className={`${css.casinoNews} no-print`} role="status">
           <span className="material-symbols-outlined" aria-hidden="true">casino</span>
           <span><b>Mike's Casino</b> άνοιξε στην Πάρνηθα! Μόνο απόψε: πόνταρε το χιόνι σου.</span>
-          <button type="button" className={css.casinoGo} onClick={() => { markCasinoSeen(); setCasinoSeen(athensDay()); openGame('casino'); }}>Μπες</button>
-          <button type="button" className={css.casinoX} aria-label="Close" onClick={() => { markCasinoSeen(); setCasinoSeen(athensDay()); }}>
+          <button type="button" className={css.casinoGo} onClick={() => { markSeen(CASINO_KEY); setCasinoSeen(athensDay()); openGame('casino'); }}>Μπες</button>
+          <button type="button" className={css.casinoX} aria-label="Close" onClick={() => { markSeen(CASINO_KEY); setCasinoSeen(athensDay()); }}>
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      )}
+
+      {/* The Haven weekend: same strip, waits its turn behind the casino's (both sit in one spot) */}
+      {gs?.ely?.open && !open && havenSeen !== athensDay() && !(gs?.casino?.open && casinoSeen !== athensDay()) && (
+        <div className={`${css.casinoNews} ${css.havenNews} no-print`} role="status">
+          <span className="material-symbols-outlined" aria-hidden="true">castle</span>
+          <span>Το <b>Haven</b> άνοιξε! Στήσε το καταφύγιό σου κάτω από την Αθήνα και βάλε τους ενοίκους να μαζεύουν χιόνι.</span>
+          <button type="button" className={css.casinoGo} onClick={() => { markSeen(HAVEN_KEY); setHavenSeen(athensDay()); openGame('ely'); }}>Μπες</button>
+          <button type="button" className={css.casinoX} aria-label="Close" onClick={() => { markSeen(HAVEN_KEY); setHavenSeen(athensDay()); }}>
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>
