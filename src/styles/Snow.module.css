@@ -216,5 +216,10 @@
 .havenNews b { color: #ffcc00; text-shadow: none; }
 .havenNews .casinoGo { background: #ffcc00; border-radius: 0; }
 .havenNews .casinoX { color: #f2f2f2; }
+.marketNews { background: #0b2219; box-shadow: inset 0 0 0 2px #ffb000, 4px 4px 0 #1e1b2e; color: #f4f7f2; }
+.marketNews > :global(.material-symbols-outlined) { color: #ffb000; }
+.marketNews b { color: #ffb000; text-shadow: none; }
+.marketNews .casinoGo { background: #ffb000; color: #0b2219; }
+.marketNews .casinoX { color: #f4f7f2; }
 @keyframes casinoIn { from { transform: translate(-50%, -30px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .casinoNews { animation: none; } }

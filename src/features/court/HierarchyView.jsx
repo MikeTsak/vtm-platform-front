@@ -33,6 +33,7 @@ const TITLES = [
   "Keeper", 
   "Harpy", 
   "Assistant Harpy", 
+  "Herald", 
   "Hound", 
   "Shadow", 
   "Whip", 
@@ -40,7 +41,7 @@ const TITLES = [
 ];
 
 const HIGH_OFFICES = ["Prince", "Seneschal", "Primogen", "Sheriff", "Keeper", "Harpy"];
-const COURT_OFFICERS = ["Assistant Harpy", "Hound", "Shadow", "Whip", "Scourge"];
+const COURT_OFFICERS = ["Assistant Harpy", "Herald", "Hound", "Shadow", "Whip", "Scourge"];
 
 export default function HierarchyView({ canEdit: propCanEdit }) {
   const { user } = useContext(AuthCtx);

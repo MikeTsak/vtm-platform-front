@@ -19,7 +19,7 @@ import courtStyles from '../../styles/Court.module.css';
 import AnnouncementReactions from '../announcements/AnnouncementReactions';
 import MarkdownBody from '../../components/MarkdownBody';
 
-const TITLES = ["Prince", "Seneschal", "Primogen", "Sheriff", "Scourge", "Keeper", "Harpy", "Assistant Harpy", "Hound", "Shadow", "Whip"];
+const TITLES = ["Prince", "Seneschal", "Primogen", "Sheriff", "Scourge", "Keeper", "Harpy", "Assistant Harpy", "Herald", "Hound", "Shadow", "Whip"];
 
 const getTopRole = (rawTitles, authorRole, authorName) => {
   let titles = [];

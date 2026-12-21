@@ -69,7 +69,7 @@ function BlobImage({ url }) {
   );
 }
 
-const TITLES = ["Prince", "Seneschal", "Primogen", "Sheriff", "Scourge", "Keeper", "Harpy", "Assistant Harpy", "Hound", "Shadow", "Whip"];
+const TITLES = ["Prince", "Seneschal", "Primogen", "Sheriff", "Scourge", "Keeper", "Harpy", "Assistant Harpy", "Herald", "Hound", "Shadow", "Whip"];
 
 const getTopRole = (rawTitles, authorRole, authorName) => {
   let titles = [];
@@ -106,7 +106,7 @@ const getTopRole = (rawTitles, authorRole, authorName) => {
 };
 
 // --- Main View ---
-// canPush: the Prince/Seneschal may push a decree to every player (Court Actions).
+// canPush: the Prince/Seneschal/Herald may push a decree to every player (Court Actions).
 export default function AnnouncementsView({ canEdit: propCanEdit, canPush = false }) {
   const { user } = useContext(AuthCtx);
   const { isAdmin, isCourt: isCourtOrAdmin } = roleFlags(user);

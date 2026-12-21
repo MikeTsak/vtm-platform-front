@@ -111,6 +111,7 @@ const carolLine = (names) => `Κάλαντα στο haven σου! ${names.slice(
 // The casino and Haven announcements each show once per (Athens) day until dismissed or followed.
 const CASINO_KEY = 'snow_casino_seen';
 const HAVEN_KEY = 'snow_haven_seen';
+const MARKET_KEY = 'snow_market_seen';
 const athensDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens' }).format(new Date());
 const readSeen = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const markSeen = (key) => { try { localStorage.setItem(key, athensDay()); } catch { /* private mode */ } };
@@ -131,6 +132,7 @@ export default function Snowfall() {
   const [startTab, setStartTab] = useState(null);
   const [casinoSeen, setCasinoSeen] = useState(() => readSeen(CASINO_KEY));
   const [havenSeen, setHavenSeen] = useState(() => readSeen(HAVEN_KEY));
+  const [marketSeen, setMarketSeen] = useState(() => readSeen(MARKET_KEY));
   const [away, setAway] = useState(null);
   const [gifts, setGifts] = useState([]);        // snow gifts received since last seen: [{ from: name | null (secret admirer), landed }]
   const [toast, setToast] = useState(null);      // { key, text }
@@ -537,6 +539,18 @@ export default function Snowfall() {
           <span>Το <b>Haven</b> άνοιξε! Στήσε το καταφύγιό σου κάτω από την Αθήνα και βάλε τους ενοίκους να μαζεύουν χιόνι.</span>
           <button type="button" className={css.casinoGo} onClick={() => { markSeen(HAVEN_KEY); setHavenSeen(athensDay()); openGame('ely'); }}>Μπες</button>
           <button type="button" className={css.casinoX} aria-label="Close" onClick={() => { markSeen(HAVEN_KEY); setHavenSeen(athensDay()); }}>
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      )}
+
+      {/* The Christmas stock market: same strip, after the casino's and the Haven's */}
+      {gs?.market?.open && !open && marketSeen !== athensDay() && !(gs?.casino?.open && casinoSeen !== athensDay()) && !(gs?.ely?.open && havenSeen !== athensDay()) && (
+        <div className={`${css.casinoNews} ${css.marketNews} no-print`} role="status">
+          <span className="material-symbols-outlined" aria-hidden="true">candlestick_chart</span>
+          <span>Το <b>Χρηματιστήριο του Αγίου Κάιν</b> άνοιξε! Αγόρασε μετοχές στις εταιρείες δώρων και πάρε δώρο στους δικούς σου ανθρώπους πριν τα Χριστούγεννα.</span>
+          <button type="button" className={css.casinoGo} onClick={() => { markSeen(MARKET_KEY); setMarketSeen(athensDay()); openGame('market'); }}>Μπες</button>
+          <button type="button" className={css.casinoX} aria-label="Close" onClick={() => { markSeen(MARKET_KEY); setMarketSeen(athensDay()); }}>
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>

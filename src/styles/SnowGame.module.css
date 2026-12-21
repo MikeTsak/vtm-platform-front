@@ -276,6 +276,13 @@
 }
 .tabs .elyTab.tabOn { color: #3a0a0a; background: #f4a69b; }
 .elyTab :global(.material-symbols-outlined) { font-size: 20px; }
+/* Το Χρηματιστήριο του Αγίου Κάιν (from its opening to the season's end): its own row, exchange-board green with an LED amber edge */
+.tabs .marketTab {
+  flex-basis: 100%; display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: #ffd27a; background: #0b2219; border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink), inset 0 0 0 2px #ffb000;
+}
+.tabs .marketTab.tabOn { color: #0b2219; background: #ffb000; }
+.marketTab :global(.material-symbols-outlined) { font-size: 20px; }
 
 .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .row {

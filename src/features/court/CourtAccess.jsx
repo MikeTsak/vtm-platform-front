@@ -77,7 +77,7 @@ export function CourtAccessModal({ items, onClose }) {
     <div style={{ position: 'fixed', inset: 0, zIndex: 11000, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }} onClick={onClose}>
       <div className={styles.panel} style={{ maxWidth: 520, width: '100%', maxHeight: '85vh', overflowY: 'auto' }} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Court access">
         <h2 className={styles.panelTitle}><Icon name="admin_panel_settings" /> Court access</h2>
-        <p className={styles.hint}>Holding a main-court office (Prince, Seneschal, Sheriff, Keeper, Harpy, Assistant Harpy, Hound, Shadow, Scourge) is what makes an account a court user, which opens Court Actions. Former office holders (Ex) do not count.</p>
+        <p className={styles.hint}>Holding a main-court office (Prince, Seneschal, Sheriff, Keeper, Harpy, Assistant Harpy, Herald, Hound, Shadow, Scourge) is what makes an account a court user, which opens Court Actions. Former office holders (Ex) do not count.</p>
         <div className={styles.list}>
           {items.map(i => (
             <label key={i.user_id} className={styles.item} style={{ display: 'flex', gap: '0.75rem', alignItems: 'flex-start', cursor: 'pointer' }}>

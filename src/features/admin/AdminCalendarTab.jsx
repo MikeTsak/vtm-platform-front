@@ -110,9 +110,11 @@ export default function AdminCalendarTab() {
   const onCarolDays = useCallback((d) => setCarolDays(d), []);
   // The Helpers' strike (snow game): its dates on the calendar, set in Admin > Snow.
   const [strikeDays, setStrikeDays] = useState({});
+  const [marketDays, setMarketDays] = useState({}); // the snow stock market: opens / Santa Caine closes it (Admin > Snow)
   useEffect(() => {
     const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens' }).format(new Date(ms));
-    api.get('/admin/snow/live').then(({ data: { strike: k } }) => {
+    api.get('/admin/snow/live').then(({ data: { strike: k, market: mk } }) => {
+      if (mk) setMarketDays(day(mk.open_ms) === day(mk.close_ms - 1) ? { [day(mk.open_ms)]: 'market' } : { [day(mk.open_ms)]: 'market opens', [day(mk.close_ms - 1)]: 'Santa Caine' });
       if (k) setStrikeDays({ [day(k.open_ms)]: 'union opens', [day(k.from_ms)]: 'strike starts', [day(k.until_ms - 1)]: 'strike ends', ...(day(k.from_ms) === day(k.until_ms - 1) ? { [day(k.from_ms)]: 'strike' } : {}), ...(k.close_ms > k.until_ms && day(k.close_ms - 1) !== day(k.until_ms - 1) ? { [day(k.close_ms - 1)]: 'Elysium closes' } : {}) });
     }).catch(() => {});
   }, []);
@@ -1297,6 +1299,12 @@ export default function AdminCalendarTab() {
                           <div title="Κάλαντα open in the snow game (edit below)" style={{ fontSize: '0.6rem', fontWeight: 800, background: 'rgba(125, 211, 252, 0.2)', border: '1px solid #7dd3fc', color: '#bae6fd', borderRadius: '3px', padding: '2px 4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap', overflow: 'hidden', lineHeight: 1.2 }}>
                             <span className="material-symbols-outlined" style={{ fontSize: '12px', flexShrink: 0 }}>music_note</span>
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Κάλαντα</span>
+                          </div>
+                        )}
+                        {marketDays[dateStr] && (
+                          <div title="Stock market in the snow game (edit in Admin > Snow)" style={{ fontSize: '0.6rem', fontWeight: 800, background: 'rgba(255, 176, 0, 0.18)', border: '1px solid #ffb000', color: '#ffd27a', borderRadius: '3px', padding: '2px 4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap', overflow: 'hidden', lineHeight: 1.2 }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: '12px', flexShrink: 0 }}>candlestick_chart</span>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{marketDays[dateStr]}</span>
                           </div>
                         )}
                         {strikeDays[dateStr] && (

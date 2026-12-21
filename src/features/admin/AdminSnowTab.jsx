@@ -149,6 +149,7 @@ function LiveControls() {
         </form>
       </div>
       <StrikeCard strike={st.strike} post={post} />
+      <MarketCard />
       {msg && <div aria-live="polite" style={{ gridColumn: '1 / -1', color: 'var(--text-secondary)' }}>{msg}</div>}
     </div>
   );
@@ -184,3 +185,87 @@ function StrikeCard({ strike: k, post }) {
   );
 }
 
+
+// Το Χρηματιστήριο του Αγίου Κάιν (services/snowMarket.js): when it opens and when Santa Caine closes it
+// (everyone cashed out, Touchstone gifts start working), a storytellers' headline that moves one stock or
+// all of them, and taking a player's company off the board (its holders are paid at the current price).
+const xmasEve = () => { const y = new Date().getFullYear(); return `${y}-12-25T00:00`; };
+function MarketCard() {
+  const [st, setSt] = useState(null);
+  const [f, setF] = useState(null);
+  const [shock, setShock] = useState({ t: '', pct: 10, text: '' });
+  const [msg, setMsg] = useState('');
+  const load = useCallback(() => api.get('/admin/snow/market').then(({ data }) => {
+    setSt(data);
+    setF((cur) => cur || { open: data.market ? local(data.market.open_ms) : local(Date.now()), close: data.market ? local(data.market.close_ms) : xmasEve() });
+  }).catch((e) => setMsg(formatApiError(e, 'Could not load the market.'))), []);
+  useEffect(() => { load(); }, [load]);
+  const post = async (body, ok) => {
+    setMsg('');
+    try { await api.post('/admin/snow/market', body); setMsg(ok); load(); } catch (e) { setMsg(formatApiError(e, 'That did not work.')); }
+  };
+  if (!st || !f) return msg ? <div style={card}>{msg}</div> : null;
+  const m = st.market;
+  const ms = (v) => new Date(v).getTime();
+  return (
+    <div style={card}>
+      <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Stock market (Χρηματιστήριο του Αγίου Κάιν)</h3>
+      <div style={sub}>
+        {m ? <>Opens {DAY.format(new Date(m.open_ms))}; Santa Caine closes it {DAY.format(new Date(m.close_ms))}: every position is cashed out and the Touchstone gifts start working.{st.closed ? ' It has closed and paid everyone.' : ''}</>
+          : 'Not set: the tab is hidden. Every clan is a gift company; players trade, found companies, gift their Touchstones and follow each other. Profits and losses count on the board.'}
+      </div>
+      {!st.closed && (
+        <form style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.6rem' }}
+          onSubmit={(e) => { e.preventDefault(); post({ open_ms: ms(f.open), close_ms: ms(f.close) }, 'Market times saved.'); }}>
+          <label style={field}>Opens<input style={input} type="datetime-local" required value={f.open} onChange={(e) => setF({ ...f, open: e.target.value })} /></label>
+          <label style={field}>Santa Caine closes it<input style={input} type="datetime-local" required value={f.close} onChange={(e) => setF({ ...f, close: e.target.value })} /></label>
+          <div style={{ alignSelf: 'end', display: 'flex', gap: '0.5rem' }}>
+            <button type="submit" style={btnMain}>{m ? 'Save times' : 'Open the market'}</button>
+            {m && <button type="button" style={btn} onClick={() => post({ clear: true }, 'Market hidden.')}>Hide</button>}
+          </div>
+        </form>
+      )}
+      {st.stocks.length > 0 && !st.closed && (
+        <form style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '0.6rem', marginTop: '1rem' }}
+          onSubmit={(e) => { e.preventDefault(); post({ shock: { t: shock.t || null, pct: Number(shock.pct) / 100, text: shock.text } }, 'Headline out: the price moves over the next minutes.'); }}>
+          <label style={{ ...field, gridColumn: '1 / -1' }}>Breaking headline (players see it on top of the market)
+            <input style={input} value={shock.text} maxLength={160} required onChange={(e) => setShock({ ...shock, text: e.target.value })} placeholder="Η ΑΑΔΕ σφράγισε την αποθήκη της Ventrue Toys" />
+          </label>
+          <label style={field}>Stock
+            <select style={input} value={shock.t} onChange={(e) => setShock({ ...shock, t: e.target.value })}>
+              <option value="">The whole market</option>
+              {st.stocks.map((x) => <option key={x.t} value={x.t}>{x.t}: {x.name}</option>)}
+            </select>
+          </label>
+          <label style={field}>Move (%, -50 to 50)<input style={input} type="number" min={-50} max={50} value={shock.pct} onChange={(e) => setShock({ ...shock, pct: e.target.value })} /></label>
+          <div style={{ alignSelf: 'end' }}><button type="submit" style={btnMain}>Publish headline</button></div>
+        </form>
+      )}
+      {st.stocks.length > 0 && !st.closed && (
+        <div style={{ ...sub, marginTop: '1rem', marginBottom: 0 }}>
+          Declare a bankruptcy (shareholders lose everything, bondholders get 40% back, insured players are paid; a clan or city company is relisted at 100, a player company leaves the board). A company also goes bust by itself at 40 or under.
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.3rem' }}>
+            {st.stocks.map((x) => (
+              <button key={x.t} type="button" style={btn} title={x.name}
+                onClick={() => window.confirm(`Declare ${x.name} (${x.t}) bankrupt? This cannot be undone.`) && post({ bust: x.t }, `${x.t} went bankrupt.`)}>
+                {x.t} {x.p.toFixed(0)}{x.risk > 0.5 ? ' (at risk)' : ''}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {st.stocks.some((x) => x.kind === 'co') && !st.closed && (
+        <div style={{ ...sub, marginTop: '1rem', marginBottom: 0 }}>
+          Player companies:
+          {st.stocks.filter((x) => x.kind === 'co').map((x) => (
+            <div key={x.t} style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginTop: '0.3rem' }}>
+              <span>{x.t}: {x.name} ({x.founder_name})</span>
+              <button type="button" style={btn} onClick={() => post({ delist: x.t }, `${x.t} delisted; its holders were paid.`)}>Delist</button>
+            </div>
+          ))}
+        </div>
+      )}
+      {msg && <div aria-live="polite" style={{ marginTop: '0.6rem', color: 'var(--text-secondary)' }}>{msg}</div>}
+    </div>
+  );
+}

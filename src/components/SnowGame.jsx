@@ -22,6 +22,7 @@ const SnowCasino = lazy(() => import('./SnowCasino'));
 const SnowCarols = lazy(() => import('./SnowCarols'));
 // Η Πύλη του Ηλυσίου (the strike's inspection puzzle with stakes): its own chunk, fetched only while the strike is on
 const SnowElysium = lazy(() => import('./SnowElysium'));
+const SnowMarket = lazy(() => import('./SnowMarket'));
 
 const FLUSH_MS = 1000;
 const MAX_FX = 14;
@@ -220,6 +221,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
   const casinoOn = !!(gs?.casino?.open || gs?.casino?.bj);
   const carolsOn = !!gs?.carols?.open;
   const elyOn = !!gs?.ely;
+  const marketOn = !!gs?.market;
   const run = useCallback((fn) => (chain.current = chain.current.then(fn, fn)), []);
 
   const flush = useCallback(() => run(async () => {
@@ -517,6 +519,11 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
                 <span className="material-symbols-outlined">castle</span> Haven
               </button>
             )}
+            {marketOn && (
+              <button type="button" role="tab" aria-selected={tab === 'market'} className={`${css.marketTab} ${tab === 'market' ? css.tabOn : ''}`} onClick={() => setTab('market')}>
+                <span className="material-symbols-outlined">candlestick_chart</span> Χρηματιστήριο
+              </button>
+            )}
           </div>
           {err && <p className={css.err}>{err}</p>}
 
@@ -598,6 +605,7 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
           {tab === 'badges' && <BadgesPanel gs={gs} run={run} setGs={setGs} onToast={onToast || (() => {})} />}
           {tab === 'casino' && casinoOn && <Suspense fallback={null}><SnowCasino gs={gs} live={balance} setGs={setGs} run={run} sound={sound} onLeave={() => setTab('helpers')} /></Suspense>}
           {tab === 'carols' && carolsOn && <Suspense fallback={null}><SnowCarols gs={gs} setGs={setGs} run={run} sound={sound} onToggleSound={onToggleSound} onLeave={() => setTab('helpers')} /></Suspense>}
+          {tab === 'market' && marketOn && <Suspense fallback={null}><SnowMarket gs={gs} setGs={setGs} run={run} sound={sound} onLeave={() => setTab('helpers')} /></Suspense>}
           {tab === 'ely' && elyOn && <Suspense fallback={null}><SnowElysium gs={gs} setGs={setGs} run={run} sound={sound} onLeave={() => setTab('helpers')} /></Suspense>}
           {tab === 'board' && <CourtPanel gs={gs} run={run} setGs={setGs} onToast={onToast || (() => {})} />}
         </section>
