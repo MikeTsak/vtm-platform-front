@@ -24,6 +24,7 @@ export function BadgesPanel({ gs, run, setGs, onToast }) {
   const worth = gain >= Math.max(1, gs.prestige); // at least doubles it (the first level always counts)
   const [heirs, setHeirs] = useState([]);
   const [heir, setHeir] = useState('');
+  const [willNote, setWillNote] = useState(''); // optional message left with the will
   useEffect(() => {
     if (gs.practice) return undefined;
     let alive = true;
@@ -38,9 +39,10 @@ export function BadgesPanel({ gs, run, setGs, onToast }) {
     setAsking(false);
     run(async () => {
       try {
-        const { data } = await api.post('/snow/diablerie', who ? { heir: Number(heir) } : aade ? { heir: 'aade' } : {});
+        const { data } = await api.post('/snow/diablerie', who ? { heir: Number(heir), note: willNote } : aade ? { heir: 'aade' } : {});
         setGs(data);
         setHeir('');
+        setWillNote('');
         onToast(`Diablerie! Blood Potency ${data.prestige}: +${Math.round(data.blood_bonus * 100)}% to everything${data.will ? `, ${fmtSnow(data.will)} snow left to ${who?.name || 'your heir'}` : aade ? ', the rest went to ΑΑΔΕ' : ''}`);
       } catch (e) { onToast(formatApiError(e, 'The Diablerie failed.')); }
     });
@@ -108,6 +110,12 @@ export function BadgesPanel({ gs, run, setGs, onToast }) {
               })}
             </div>
             {heir !== '' && heir !== 'aade' && gs.balance < gs.gift_min && <small>You hold too little snow to leave a will.</small>}
+            {who && (
+              <input
+                type="text" value={willNote} maxLength={200} onChange={(e) => setWillNote(e.target.value)}
+                placeholder="Add a message to the will (optional)" aria-label="Message for your heir" style={{ width: '100%', marginTop: '.5em' }}
+              />
+            )}
           </fieldset>
         )}
         <button type="button" className={css.bigBtn} disabled={!canDiablerie} onClick={() => setAsking(true)}>Commit Diablerie</button>
@@ -150,7 +158,7 @@ function DiablerieAsk({ gs, gain, pct, worth, who, aade, onYes, onNo }) {
   useEffect(() => { noRef.current?.focus(); }, []);
   const owned = (id) => gs.perks.find((x) => x.id === id)?.owned;
   const multAfter = (gs.mult / (1 + gs.blood_bonus)) * (1 + gs.blood_bonus + gain * gs.prestige_bonus);
-  const keepPct = owned('keep_helpers_2') ? 15 : owned('keep_helpers') ? 5 : 0;
+  const keepPct = owned('keep_helpers_3') ? 30 : owned('keep_helpers_2') ? 15 : owned('keep_helpers') ? 5 : 0;
   const snow = Math.floor(gs.balance);
   const fate = who
     ? `Left to ${who.name} in your will (ΑΑΔΕ keeps ${Math.round(gs.gift_tax * 100)}%)`
@@ -172,8 +180,8 @@ function DiablerieAsk({ gs, gain, pct, worth, who, aade, onYes, onNo }) {
             <ul>
               <li>Your snow: {snow > 0 ? `${fmtSnow(snow)}. ` : ''}{fate}</li>
               <li>{keepPct ? `All helpers but ${keepPct}% of each` : 'All helpers'}</li>
-              <li>All helper upgrades</li>
-              <li>Your tool{owned('steak_start') ? ' (back to the Steak του Σερίφη)' : owned('shovel_start') ? ' (back to the Φτυάρι της Νεκρόπολης)' : owned('spade_start') ? ' (back to the Hecata Spade)' : ''}</li>
+              <li>{owned('keep_upgrades') ? 'All helper upgrades but the first two of each helper' : 'All helper upgrades'}</li>
+              <li>Your tool{owned('blower_start') ? ' (back to the Φυσητήρας του Κακού Λύκου)' : owned('steak_start') ? ' (back to the Steak του Σερίφη)' : owned('shovel_start') ? ' (back to the Φτυάρι της Νεκρόπολης)' : owned('spade_start') ? ' (back to the Hecata Spade)' : ''}</li>
             </ul>
           </div>
           <div className={css.askKeep}>
@@ -219,7 +227,7 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
         setGs(data);
         setAmount('');
         setNote('');
-        onToast(`${fmtSnow(data.landed)} snow sent to ${who?.name || 'them'} (ΑΑΔΕ kept ${Math.round(gs.gift_tax * 100)}%)`);
+        onToast(gs.aade ? `${fmtSnow(data.landed)} snow sent to ${who?.name || 'them'} from ΕΣΠΑ` : `${fmtSnow(data.landed)} snow sent to ${who?.name || 'them'} (ΑΑΔΕ kept ${Math.round(gs.gift_tax * 100)}%)`);
       } catch (err) {
         if (err?.response?.data?.helpers) setGs(err.response.data);
         onToast(formatApiError(err, 'The gift got lost in the snow.'));
@@ -232,7 +240,7 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
       <div className={css.paper}>
         <h3 className={css.boardTitle}>Χειμερινή Αυλή {gs.season}</h3>
         {gs.practice
-          ? <p className={css.hiddenNote}>Storyteller practice save: unranked, off this board, and it can't send gifts.</p>
+          ? <p className={css.hiddenNote}>Storyteller practice save: unranked, off this board{gs.aade ? '. You are ΕΣΠΑ.' : ", and it can't send gifts."}</p>
           : gs.hidden && <p className={css.hiddenNote}>Your character is hidden from the court, so you play unranked and stay off this board.</p>}
         {gs.board.length === 0 ? <p>Nobody has cleared any snow yet.</p> : (
           <ol className={css.board}>
@@ -277,11 +285,13 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
         </div>
       )}
 
-      {!gs.practice && <form className={css.paper} onSubmit={send}>
+      {(!gs.practice || gs.aade) && <form className={css.paper} onSubmit={send}>
         <h3 className={css.boardTitle}>Send snow</h3>
         <p className={css.mine}>
-          Up to {fmtSnow(gs.gift_max)} (10% of yours), one gift an hour. ΑΑΔΕ keeps {Math.round(gs.gift_tax * 100)}%.
-          Gifts can be spent but never count on the board.
+          {gs.aade
+            ? 'ΕΣΠΑ: any amount, any time, no tax, and it costs nothing. They get a gift card from ΕΣΠΑ.'
+            : <>Up to {fmtSnow(gs.gift_max)} (10% of yours), one gift an hour. ΑΑΔΕ keeps {Math.round(gs.gift_tax * 100)}%.
+              Gifts can be spent but never count on the board.</>}
         </p>
         {gifters.length === 0 ? <p className={css.mine}>Nobody else has found the snow game yet.</p> : (
           <div className={css.giftRow}>
@@ -290,11 +300,11 @@ export function CourtPanel({ gs, run, setGs, onToast }) {
               {gifters.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
             <input
-              type="number" inputMode="numeric" min={gs.gift_min} max={gs.gift_max} step="1" value={amount}
+              type="number" inputMode="numeric" min={gs.gift_min} max={gs.aade ? 1e15 : gs.gift_max} step="1" value={amount}
               onChange={(e) => setAmount(e.target.value)} placeholder="snow" aria-label="Amount of snow" required
             />
-            <button type="submit" className={css.bigBtn} disabled={gs.gift_wait_s > 0 || gs.gift_max < gs.gift_min}>
-              {gs.gift_wait_s > 0 ? `${Math.ceil(gs.gift_wait_s / 60)} min` : 'Send'}
+            <button type="submit" className={css.bigBtn} disabled={!gs.aade && (gs.gift_wait_s > 0 || gs.gift_max < gs.gift_min)}>
+              {!gs.aade && gs.gift_wait_s > 0 ? `${Math.ceil(gs.gift_wait_s / 60)} min` : 'Send'}
             </button>
           </div>
         )}

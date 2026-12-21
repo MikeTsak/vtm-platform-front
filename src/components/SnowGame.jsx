@@ -157,6 +157,7 @@ function personalise(h, n) {
 
 export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, autoOn, onToggleAuto, away, onDismissAway, gifts = [], onDismissGifts, onClose, onToast, startTab }) {
   const [tab, setTab] = useState(startTab || 'helpers');
+  const [qty, setQty] = useState(1); // how many helpers one click buys (gs.buy_counts); the server prices and checks it
   const [now, setNow] = useState(() => performance.now());
   const [fx, setFx] = useState([]);
   const [err, setErr] = useState('');
@@ -543,10 +544,20 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
             </div>
           )}
           {tab === 'helpers' && (
+            <div className={css.qty} role="radiogroup" aria-label="How many to buy at once">
+              <span>Buy</span>
+              {(gs.buy_counts || [1]).map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={qty === n} className={qty === n ? css.qtyOn : ''} onClick={() => setQty(n)}>x{n}</button>
+              ))}
+            </div>
+          )}
+          {tab === 'helpers' && (
             <ul className={css.list}>
               {helpers.map((h, i) => {
                 if (visible(i)) {
-                  const can = balance >= h.price && !busy;
+                  const price = qty > 1 && h.prices?.[qty] != null ? h.prices[qty] : h.price;
+                  const n = price === h.price ? 1 : qty;
+                  const can = balance >= price && !busy;
                   return (
                     <li key={h.id} className={css.tipHost}>
                       {i === tutRow && (
@@ -554,12 +565,12 @@ export default function SnowGame({ gs, setGs, isAdmin, sound, onToggleSound, aut
                           You can afford a helper: hire one and it shovels for you.
                         </button>
                       )}
-                      <button type="button" className={`${css.row} ${can ? css.rowCan : ''}`} disabled={!can} onClick={() => buy({ kind: 'helper', id: h.id }, h.name)}>
+                      <button type="button" className={`${css.row} ${can ? css.rowCan : ''}`} disabled={!can} onClick={() => buy({ kind: 'helper', id: h.id, ...(n > 1 ? { count: n } : {}) }, h.name)}>
                         <span className={css.icon}><HelperIcon id={h.id} /></span>
                         <span className={css.rowText}>
                           <b>{h.name}</b>
                           <small>{h.lore}</small>
-                          <em>+{fmtRate(h.rate)}/s each &middot; {fmtSnow(h.price)}</em>
+                          <em>+{fmtRate(h.rate)}/s each &middot; {n > 1 ? `${n} for ${fmtSnow(price)}` : fmtSnow(price)}</em>
                         </span>
                         <span className={css.owned}>{h.owned}{h.mult > 1 && <small>x{h.mult}</small>}</span>
                       </button>

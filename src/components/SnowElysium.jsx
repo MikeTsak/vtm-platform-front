@@ -45,7 +45,7 @@ const moodCls = (h) => (h >= 60 ? css.moodHi : h < 35 ? css.moodLo : '');
 const avgMood = (house, ids) => (ids.length ? Math.round(ids.reduce((s, id) => s + (house.who[id]?.happy ?? 50), 0) / ids.length) : null);
 const hhmm = (ms) => new Date(ms).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
 // how long until a room's store is full: 14′, 2.5ώ, or full
-const fillIn = (r) => (r.live >= r.cap * 0.98 ? 'Γεμάτο' : r.rate > 0 ? ((r.cap - r.live) / r.rate < 1 ? mins(((r.cap - r.live) / r.rate) * 3600e3) : `${((r.cap - r.live) / r.rate).toFixed(1)}ώ`) : '');
+const fillIn = (r) => (r.stuck ? 'Γεμάτη αποθήκη' : r.live >= r.cap * 0.98 ? 'Γεμάτο' : r.rate > 0 ? ((r.cap - r.live) / r.rate < 1 ? mins(((r.cap - r.live) / r.rate) * 3600e3) : `${((r.cap - r.live) / r.rate).toFixed(1)}ώ`) : '');
 const NEWS_ICON = { inc: 'local_fire_department', ok: 'check_circle', leave: 'logout', up: 'trending_up' };
 const fxText = (fx) => Object.entries(fx).map(([k, v]) => FX_TEXT[k]?.(v)).filter(Boolean).join(', ');
 const FX_TEXT = {
@@ -211,6 +211,7 @@ export default function SnowElysium({ setGs, run, sound, onLeave }) {
   useEffect(() => { loadFont(); loadManifest().then(setMan); load(); const t = setInterval(load, POLL_MS); return () => clearInterval(t); }, [load]);
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
 
+  useEffect(() => setErr(''), [sheet]); // an old refusal must not greet the next sheet
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Escape') return;
@@ -292,6 +293,8 @@ export default function SnowElysium({ setGs, run, sound, onLeave }) {
   const rooms = useMemo(() => (house ? house.rooms.map((r) => ({
     ...r, live: r.makes && !r.inc ? Math.min(r.cap, r.stock + r.rate * hrs) : r.stock,
     hp: r.inc ? Math.max(0, r.inc.hp - (r.localTaps || 0)) : 0,
+    // the house store for what it makes is full: tapping it would take nothing, so there is nothing to collect
+    stuck: !!r.makes && r.makes !== 'snow' && house.res[r.makes] >= house.cap - 0.1,
   })) : []), [house, hrs]);
 
   // a floating "+N" where the tap was (or over the bar), and a buzz on a phone
@@ -343,7 +346,7 @@ export default function SnowElysium({ setGs, run, sound, onLeave }) {
     navigator.vibrate?.([10, 40, 10]);
     let i = 0;
     for (const r of rooms) {
-      if (!(r.makes && r.live >= Math.max(0.5, r.cap * 0.05))) continue;
+      if (!(r.makes && !r.stuck && r.live >= Math.max(0.5, r.cap * 0.05))) continue;
       const el = document.querySelector(`[data-room="${r.id}"]`)?.getBoundingClientRect();
       setTimeout(() => float(r, el ? el.left + el.width / 2 : window.innerWidth / 2, el ? el.top + 30 : window.innerHeight / 2), i * 90);
       i += 1;
@@ -366,7 +369,7 @@ export default function SnowElysium({ setGs, run, sound, onLeave }) {
   const snowRate = rooms.filter((r) => r.makes === 'snow').reduce((s, r) => s + r.rate, 0);
   const cheer = useCheers(house, cat);
   const hint = hintOn && cat && house ? nextMove(cat, house, rooms, balance) : null;
-  const ready = rooms.filter((r) => r.makes && r.live >= Math.max(0.5, r.cap * 0.05)).length;
+  const ready = rooms.filter((r) => r.makes && !r.stuck && r.live >= Math.max(0.5, r.cap * 0.05)).length;
 
   return createPortal(
     <div className={css.night} lang="el" role="dialog" aria-modal="true" aria-label="Το Haven σου">
@@ -462,6 +465,7 @@ export default function SnowElysium({ setGs, run, sound, onLeave }) {
       {sheet && cat && house && (
         <div className={css.scrim} onClick={() => setSheet(null)}>
           <section className={css.sheet} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+            {err && <p className={css.err} role="alert" onClick={() => setErr('')}>{err}</p>}
             {sheet.stats && <Stats cat={cat} man={man} house={house} />}
             {sheet.guide && <Guide cat={cat} />}
             {sheet.hire && <Hire cat={cat} man={man} house={house} balance={balance} busy={busy} onAdmit={(id) => act({ action: 'admit', id }, 'jingle', true)} />}
@@ -747,7 +751,7 @@ function House({ cat, man, house, rooms, open, placing, bubble, party, sky, stor
       if (r) {
         const T = cat.types[r.type];
         const ids = r.type === 'dorm' ? inDorm[r.id] || [] : r.ids;
-        const ready = r.makes && r.live >= Math.max(0.5, r.cap * 0.05);
+        const ready = r.makes && !r.stuck && r.live >= Math.max(0.5, r.cap * 0.05);
         const full = r.makes && r.live >= r.cap * 0.98;
         const target = drag && drag.over === r.id;
         const busyRoom = !r.inc && r.type !== 'dorm' && !T.cell && Object.values(r.work || {}).some((v) => v > 0);
@@ -933,7 +937,11 @@ function Headlines({ st, phase, close, rate }) {
 // ---- the gate: someone knocking, a little cheaper than hiring by name ----
 function Gate({ cat, man, house, now, balance, busy, onAdmit, onNo }) {
   const g = house.gate;
-  if (!g.id) return <p className={css.small}><Icon name="door_front" /> Στην πύλη δεν περιμένει κανείς. Επόμενο χτύπημα σε {mins(g.next - now)}.</p>;
+  if (!g.id) {
+    // with no free bed nobody knocks at all, so don't promise a knock
+    const full = house.pop >= house.beds;
+    return <p className={css.small}><Icon name="door_front" /> {full ? 'Στην πύλη δεν χτυπά κανείς όσο δεν έχεις ελεύθερο κρεβάτι: χτίσε ή αναβάθμισε έναν κοιτώνα.' : `Στην πύλη δεν περιμένει κανείς. Επόμενο χτύπημα σε ${mins(g.next - now)}.`}</p>;
+  }
   const c = cat.byId[g.id];
   const noBed = house.pop + (c.beds || 1) > house.beds;
   return (
@@ -1335,7 +1343,7 @@ function RoomSheet({ cat, man, house, room, balance, busy, open, onCollect, onRe
         {room.seats > 0 && room.makes && <div><small>Ρίσκο</small><b>{Math.round(room.risk * 100)}%</b><small>περιστατικό την ώρα</small></div>}
       </div>
 
-      {open && room.makes && room.live > 0.01 && !room.inc && (
+      {open && room.makes && !room.stuck && room.live > 0.01 && !room.inc && (
         <button type="button" className={css.go} onClick={() => onCollect(room)}><Icon name="back_hand" /> Μάζεψε {amount(room.makes, room.live)}</button>
       )}
 

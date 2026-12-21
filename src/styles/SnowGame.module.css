@@ -572,3 +572,10 @@
 .goalHead small { margin-left: auto; opacity: 0.7; }
 .goalBar { height: 16px; border: 2px solid var(--ink); border-radius: 10px; background: #fff; overflow: hidden; }
 .goalBar i { display: block; height: 100%; background: repeating-linear-gradient(45deg, #4dabf7 0 10px, #74c0fc 10px 20px); transition: width 0.6s ease; }
+
+/* helper amount picker: x1 / x10 / x20 / x50 / x100 */
+.qty { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+.qty span { font-weight: 700; margin-right: 2px; color: var(--ink); }
+.qty button { font: inherit; font-weight: 700; padding: 3px 10px; border: 2px solid var(--ink); border-radius: 999px; background: #c9bfff; color: var(--ink); cursor: pointer; }
+.qty button:focus-visible { outline: 3px dashed var(--sun); outline-offset: 3px; }
+.qty .qtyOn { background: var(--sun); color: #140d1c; border-color: var(--sun); }

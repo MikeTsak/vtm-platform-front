@@ -150,6 +150,7 @@ function LiveControls() {
       </div>
       <StrikeCard strike={st.strike} post={post} />
       <MarketCard />
+      <PaperCard />
       {msg && <div aria-live="polite" style={{ gridColumn: '1 / -1', color: 'var(--text-secondary)' }}>{msg}</div>}
     </div>
   );
@@ -190,6 +191,57 @@ function StrikeCard({ strike: k, post }) {
 // (everyone cashed out, Touchstone gifts start working), a storytellers' headline that moves one stock or
 // all of them, and taking a player's company off the board (its holders are paid at the current price).
 const xmasEve = () => { const y = new Date().getFullYear(); return `${y}-12-25T00:00`; };
+// Σοφοκλέους Street Journal (back/services/snowPaper.js): the market's newspaper, posted by the
+// bot to the Discord news channel after every Athens midnight (job 'snow-paper') and once more,
+// as the final edition, when the market closes. Preview it here; "Send" posts last night's
+// edition (or the final one) again, e.g. after a Discord failure.
+function PaperCard() {
+  const [img, setImg] = useState(null);
+  const [ai, setAi] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  useEffect(() => () => img && URL.revokeObjectURL(img), [img]);
+  const preview = async (at) => {
+    setBusy(true); setMsg('');
+    try {
+      const res = await api.get('/admin/snow/paper.png', { params: { at, ai: ai ? 1 : 0 }, responseType: 'blob', timeout: 90000 });
+      setImg(URL.createObjectURL(res.data));
+      if (ai && res.headers['x-paper-ai'] !== '1') setMsg('Gemini did not answer: this is the template wording.');
+    } catch (e) { setMsg(formatApiError(e, 'No edition to show yet.')); }
+    setBusy(false);
+  };
+  const send = async () => {
+    if (!window.confirm('Post last night\'s edition (or the final one, if the market has closed) to the Discord news channel now?')) return;
+    setBusy(true); setMsg('');
+    try {
+      const { data } = await api.post('/admin/snow/paper/send', { ai }, { timeout: 90000 });
+      setMsg(`Posted ${data.final ? 'the final edition' : `issue ${data.issue}`}: ${data.title}`);
+    } catch (e) { setMsg(formatApiError(e, 'Could not post it.')); }
+    setBusy(false);
+  };
+  return (
+    <div style={card}>
+      <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Σοφοκλέους Street Journal</h3>
+      <div style={sub}>The market&apos;s newspaper: the bot posts the day&apos;s front page to the Discord news channel after every midnight while the market is open, and a final edition when it closes. Gemini writes the words; the numbers are the market&apos;s.</div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', alignItems: 'center' }}>
+        <button type="button" style={btn} disabled={busy} onClick={() => preview('now')}>Preview tonight so far</button>
+        <button type="button" style={btn} disabled={busy} onClick={() => preview('last')}>Preview last night&apos;s</button>
+        <button type="button" style={btnMain} disabled={busy} onClick={send}>Send last night&apos;s now</button>
+        <label style={{ display: 'flex', gap: '0.3rem', alignItems: 'center', fontSize: '0.85rem' }}>
+          <input type="checkbox" checked={ai} onChange={(e) => setAi(e.target.checked)} /> Gemini words
+        </label>
+        {busy && <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Printing...</span>}
+      </div>
+      {msg && <div aria-live="polite" style={{ marginTop: '0.6rem', color: 'var(--text-secondary)' }}>{msg}</div>}
+      {img && (
+        <a href={img} target="_blank" rel="noreferrer" style={{ display: 'block', marginTop: '0.8rem' }}>
+          <img src={img} alt="Σοφοκλέους Street Journal front page preview" style={{ width: '100%', maxWidth: 600, border: '1px solid var(--glass-border)' }} />
+        </a>
+      )}
+    </div>
+  );
+}
+
 function MarketCard() {
   const [st, setSt] = useState(null);
   const [f, setF] = useState(null);

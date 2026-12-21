@@ -943,7 +943,7 @@ async function grantXP(character_id, delta) {
       />
     ),
     // Players
-    users:       () => <AdminUsersTab users={users} onSave={saveUser} />,
+    users:       () => <AdminUsersTab users={users} onSave={saveUser} onChanged={load} />,
     characters:  () => (
       <AdminCharactersTab
         users={users}

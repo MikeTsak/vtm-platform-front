@@ -131,7 +131,9 @@
 .bars { display: flex; flex-direction: column; gap: 0.55em; }
 .barRow { display: grid; grid-template-columns: minmax(6em, 10em) 1fr; align-items: center; gap: 0.8em; }
 .barLabel { display: flex; align-items: center; gap: 0.4em; font-size: 0.88em; color: var(--ink2); min-width: 0; }
-.barLabel > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* overflow:hidden clips at the line box; tall-glyph fonts (Greek hand font) lose their lower half.
+   Padding grows the clip box, the negative margin keeps the row height unchanged. */
+.barLabel > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.3em 0; margin: -0.3em 0; line-height: 1.3; }
 .barTrack { display: flex; align-items: center; gap: 0.5em; min-width: 0; }
 .bar { height: 0.85em; max-height: 24px; min-width: 2px; background: var(--accent); border-radius: 0 4px 4px 0; }
 .barValue { font-size: 0.85em; color: var(--ink2); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -172,7 +174,7 @@
 .listRow:first-child { border-top: 0; }
 .rank { font-size: 0.8em; color: var(--muted); font-variant-numeric: tabular-nums; }
 .listName { display: flex; align-items: center; gap: 0.45em; min-width: 0; font-size: 0.92em; }
-.listName > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.listName > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.3em 0; margin: -0.3em 0; line-height: 1.3; }
 .listValue { font-size: 0.88em; color: var(--ink2); font-variant-numeric: tabular-nums; text-align: right; }
 
 .dice { display: flex; flex-wrap: wrap; gap: 0.35em; }

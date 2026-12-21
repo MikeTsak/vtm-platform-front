@@ -531,12 +531,12 @@ export default function News() {
                             <button
                               onClick={(e) => { e.stopPropagation(); handlePrintSingleRumor(item); }}
                               className={styles.deleteOverlay}
-                              style={{ right: isAdmin ? '76px' : '40px', background: '#ca8a04', color: '#111827' }}
+                              style={{ right: isAdmin ? '76px' : '10px', background: '#ca8a04', color: '#111827' }}
                               title="Print rumor"
                             >
                               <span className="material-symbols-outlined" style={{ fontSize: '14px', lineHeight: 1 }}>print</span>
                             </button>
-                            <button onClick={(e) => { e.stopPropagation(); handleDeleteRumor(item.id); }} className={styles.deleteOverlay} disabled={deleteRumorMutation.isPending}>×</button>
+                            {isAdmin && <button onClick={(e) => { e.stopPropagation(); handleDeleteRumor(item.id); }} className={styles.deleteOverlay} disabled={deleteRumorMutation.isPending}>×</button>}
                           </>
                         )}
                       </article>

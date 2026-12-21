@@ -6,7 +6,7 @@ import Avatar from '../../components/Avatar';
 import { CLAN_HEX as CLAN_COLORS } from '../../data/clans';
 import api, { formatApiError } from '../../core/api';
 
-export default function AdminUsersTab({ users = [], onSave, loading = false }) {
+export default function AdminUsersTab({ users = [], onSave, onChanged, loading = false }) {
   const [drafts, setDrafts] = useState(() => new Map((users || []).map((u) => [u.id, { display_name: u.display_name ?? '', email: u.email ?? '', role: u.role ?? 'user', discord_id: u.discord_id ?? '' }])));
 
   React.useEffect(() => { setDrafts(new Map((users || []).map((u) => [u.id, { display_name: u.display_name ?? '', email: u.email ?? '', role: u.role ?? 'user', discord_id: u.discord_id ?? '' }]))); }, [users]);
@@ -50,6 +50,58 @@ This signs you out of admin in this browser. ${name} stays logged in on their ow
     }
   };
 
+  // GDPR erasure (back/services/userErasure.js). Players see
+  // "[meta: removed after request from user]" for everything this person wrote; the
+  // originals stay readable here. Cannot be undone.
+  const [erased, setErased] = useState(null); // { name, items } | { error }
+  const erase = async (u) => {
+    const typed = window.prompt(`Erase ${u.display_name || u.email} on request (GDPR)?
+
+Their email, name, Discord ID, password and photos are deleted. Their characters are retired and keep their name only in the court hierarchy. Everything they wrote shows "[meta: removed after request from user]" to players; Storytellers can still read it here. This cannot be undone.
+
+Type their email to confirm:`);
+    if (typed == null) return;
+    try {
+      await api.post(`/admin/users/${u.id}/erase`, { confirm_email: typed });
+      onChanged?.();
+    } catch (e) {
+      setErased({ error: formatApiError(e, 'Erasure failed') });
+    }
+  };
+  // Everything about this person as one JSON file (back/services/userExport.js).
+  const downloadExport = async (u) => {
+    try {
+      const res = await api.get(`/admin/users/${u.id}/export`, { responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const a = Object.assign(document.createElement('a'), { href: url, download: `user-${u.id}-data.json` });
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setErased({ error: formatApiError(e, 'Data export failed') });
+    }
+  };
+  // A kept image: served only through the admin API (the CDN copy is deleted).
+  const viewErasedFile = async (id) => {
+    const tab = window.open('', '_blank');
+    try {
+      const res = await api.get(`/admin/erased-content/${id}/file`, { responseType: 'blob' });
+      tab.location = URL.createObjectURL(res.data);
+    } catch (e) {
+      tab?.close();
+      setErased((prev) => ({ ...prev, error: formatApiError(e, 'Failed to load file') }));
+    }
+  };
+  const showErased = async (u) => {
+    try {
+      const { data } = await api.get(`/admin/users/${u.id}/erased-content`);
+      setErased({ name: `#${u.id}`, items: data.items || [] });
+    } catch (e) {
+      setErased({ error: formatApiError(e, 'Failed to load erased content') });
+    }
+  };
+
   return (
     <Skeleton name="admin-users-tab" loading={loading}>
       <div className={`${styles.editorSection} ${styles.characterCard}`}>
@@ -72,6 +124,31 @@ This signs you out of admin in this browser. ${name} stays logged in on their ow
               </>
             )}
             <button className={`${styles.btn} ${styles.btnSecondary}`} style={{ marginLeft: 'auto' }} onClick={() => setDebugCode(null)}>Dismiss</button>
+          </div>
+        )}
+
+        {erased && (
+          <div className={styles.editorSection} role="status" style={{ marginBottom: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
+              {erased.error
+                ? <span style={{ color: '#ef4444' }}>{erased.error}</span>
+                : <strong>Erased content of user {erased.name} ({erased.items.length} fields, admin only)</strong>}
+              <button className={`${styles.btn} ${styles.btnSecondary}`} style={{ marginLeft: 'auto' }} onClick={() => setErased(null)}>Dismiss</button>
+            </div>
+            {erased.items?.length > 0 && (
+              <div style={{ maxHeight: '420px', overflowY: 'auto', display: 'grid', gap: '6px' }}>
+                {erased.items.map((it, i) => (
+                  <div key={i} style={{ borderTop: '1px solid var(--border-color, #333)', paddingTop: '6px' }}>
+                    <div className={styles.subtle}>{it.source_table} #{it.source_id} · {it.source_column}</div>
+                    {it.bytes != null
+                      ? <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => viewErasedFile(it.id)}>
+                          <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '18px', verticalAlign: 'middle' }}>image</span> View file ({Math.ceil(it.bytes / 1024)} KB)
+                        </button>
+                      : <div style={{ whiteSpace: 'pre-wrap' }}>{it.original}</div>}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -121,15 +198,27 @@ This signs you out of admin in this browser. ${name} stays logged in on their ow
                       </div>
                     </div>
                     <div className={`${styles.td} ${styles.rowEnd} ${styles.userActions}`}>
+                      {u.erased_at ? (
+                        <button className={`${styles.btn} ${styles.btnSecondary}`} title="Erased on request: view what they wrote (admin only)" onClick={() => showErased(u)}>
+                          <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '18px', verticalAlign: 'middle' }}>visibility</span> Erased
+                        </button>
+                      ) : (<>
                       <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => onSave?.({ id: u.id, ...draft })}>Save</button>
                       <button className={`${styles.btn} ${styles.btnSecondary}`} onClick={() => resetRow(u)}>Reset</button>
-                      {u.role !== 'admin' && (
+                      </>)}
+                      <button className={`${styles.btn} ${styles.btnSecondary}`} title="Download all of this person's data (JSON)" aria-label={`Download all data of ${u.display_name || u.email}`} onClick={() => downloadExport(u)}>
+                        <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '18px', verticalAlign: 'middle' }}>download</span>
+                      </button>
+                      {u.role !== 'admin' && !u.erased_at && (
                         <>
                           <button className={`${styles.btn} ${styles.btnSecondary}`} title="Log in as this player (debug)" aria-label={`Log in as ${u.display_name || u.email}`} onClick={() => switchToPlayer(u)}>
                             <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '18px', verticalAlign: 'middle' }}>bug_report</span>
                           </button>
                           <button className={`${styles.btn} ${styles.btnSecondary}`} title="Debug login link for a phone or private window" aria-label={`Debug login link for ${u.display_name || u.email}`} onClick={() => generateDebugCode(u)}>
                             <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '18px', verticalAlign: 'middle' }}>link</span>
+                          </button>
+                          <button className={`${styles.btn} ${styles.btnDanger}`} title="Erase this player's data on request (GDPR)" aria-label={`Erase ${u.display_name || u.email} (GDPR)`} onClick={() => erase(u)}>
+                            <span className="material-symbols-outlined" aria-hidden="true" style={{ fontSize: '18px', verticalAlign: 'middle' }}>person_remove</span>
                           </button>
                         </>
                       )}
