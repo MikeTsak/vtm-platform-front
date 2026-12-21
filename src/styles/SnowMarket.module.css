@@ -101,8 +101,8 @@
 @keyframes tape { to { transform: translateX(-50%); } }
 
 /* menu */
-.menu { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; padding: 6px 8px; background: var(--face); border-bottom: 1px solid #808080; }
-.menu .bevel { padding: 7px 2px; font-weight: bold; font-size: 12px; }
+.menu { display: flex; /* tabs as wide as their words: Χαρτοφυλάκιο fits a 360 px phone */ gap: 3px; padding: 6px 8px; background: var(--face); border-bottom: 1px solid #808080; }
+.menu .bevel { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 7px 4px; font-weight: bold; font-size: 12px; }
 .menu .on { background: #e8e6e0; }
 .isNew { margin-left: 4px; font-style: normal; font-size: 9px; color: #fff; background: var(--loss); padding: 0 3px; vertical-align: 2px; animation: blink 1s steps(1) infinite; }
 
@@ -278,3 +278,10 @@
 .extra p { margin: 0 0 6px; font-size: 11px; color: #333; }
 .extra .bevel { font-size: 12px; font-weight: bold; }
 @media (prefers-reduced-motion: reduce) { .danger { animation: none; } }
+
+/* the smallest phones (320 px): all four tab words still whole */
+@media (max-width: 340px) {
+  .menu { gap: 2px; padding: 6px 4px; }
+  .menu .bevel { padding: 7px 2px; font-size: 10.5px; }
+  .menu .isNew { display: none; }
+}
