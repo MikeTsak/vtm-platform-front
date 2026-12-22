@@ -106,8 +106,19 @@ const BUFF_TOAST = {
   rush: (gs, secs) => `Blood Rush! Clicks x50 for ${secs} s`,
 };
 
-// Κάλαντα at my haven (GET /snow/me `carolers`: names of who sang there since I last looked).
-const carolLine = (names) => `Κάλαντα στο haven σου! ${names.slice(0, 3).join(', ')}${names.length > 3 ? ` και άλλοι ${names.length - 3}` : ''} ${names.length === 1 ? 'σου τα είπε' : 'σου τα είπαν'}.`;
+// Κάλαντα (GET /snow/me): who sang at my door since I last looked (and how many παρέες wait for my
+// answer), the treats of doors that answered my παρέες (collected by that same call), the city's tree.
+const who = (names) => `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` και άλλοι ${names.length - 3}` : ''}`;
+function carolNotice(d) {
+  if (d.carolers?.length) {
+    return `Κάλαντα στην πόρτα σου! ${who(d.carolers)} ${d.carolers.length === 1 ? 'σου τα είπε' : 'σου τα είπαν'}.${d.carol_wait ? ' Άνοιξε τα Κάλαντα για να τα ακούσεις και να απαντήσεις.' : ''}`;
+  }
+  const paid = (d.carol_treats || []).filter((t) => t.amount > 0);
+  if (paid.length) return `Η πόρτα άνοιξε: ${who([...new Set(paid.map((t) => t.host))])} σας κέρασε. +${fmtSnow(paid.reduce((n, t) => n + t.amount, 0))} χιόνι`;
+  if (d.carol_goal) return `Το δέντρο του Συντάγματος άναψε κι άλλο! +${fmtSnow(d.carol_goal.amount)} χιόνι σε όσους τραγούδησαν απόψε`;
+  if (d.carol_wait) return `${d.carol_wait === 1 ? 'Μια παρέα περιμένει' : `${d.carol_wait} παρέες περιμένουν`} στην πόρτα σου να απαντήσεις.`;
+  return null;
+}
 // The casino and Haven announcements each show once per (Athens) day until dismissed or followed.
 const CASINO_KEY = 'snow_casino_seen';
 const HAVEN_KEY = 'snow_haven_seen';
@@ -165,7 +176,7 @@ export default function Snowfall() {
         setGs(data); setCanSee(true);
         if (data.away) { setAway(data.away); setToast({ key: Date.now(), text: `While you were away your helpers cleared ${fmtSnow(data.away.amount)} snow` }); }
         if (data.gifts?.length) { setGifts(data.gifts); setToast({ key: Date.now(), text: giftLine(data.gifts[0]) }); }
-        else if (data.carolers?.length) setToast({ key: Date.now(), text: carolLine(data.carolers) });
+        else if (carolNotice(data)) setToast({ key: Date.now(), text: carolNotice(data) });
       })
       // No character: nobody to score. Admins still see the flake (the window explains).
       .catch(() => { if (alive) { setGs(null); setCanSee(roleFlags(user).isAdmin); } });
@@ -244,7 +255,7 @@ export default function Snowfall() {
   const openGame = (tab = null) => {
     setStartTab(typeof tab === 'string' ? tab : null);
     setOpen(true);
-    api.get('/snow/me').then(({ data }) => { applyGs(data); if (data.away) setAway(data.away); if (data.gifts?.length) setGifts((g) => [...g, ...data.gifts]); if (data.carolers?.length) setToast({ key: Date.now(), text: carolLine(data.carolers) }); }).catch(() => {});
+    api.get('/snow/me').then(({ data }) => { applyGs(data); if (data.away) setAway(data.away); if (data.gifts?.length) setGifts((g) => [...g, ...data.gifts]); if (!data.gifts?.length && carolNotice(data)) setToast({ key: Date.now(), text: carolNotice(data) }); }).catch(() => {});
   };
   const closeGame = useCallback(() => setOpen(false), []);
   const toggleAuto = () => setAutoOn((on) => { writeFlag(AUTO_KEY, on); return !on; });

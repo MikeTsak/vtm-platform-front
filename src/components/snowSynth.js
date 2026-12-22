@@ -56,6 +56,31 @@ function make() {
       const t = ac.currentTime;
       [2960, 4350, 6120].forEach((f, i) => tone(f, t, 0.9 - i * 0.2, 0.022));
     },
+    // The παρέα's four voices (SnowCarols.jsx), each at time `at` (ac.currentTime + seconds) so a whole
+    // performance can be laid out ahead: the melody's music box, a soft second voice, a plucked
+    // bass, the τρίγωνο. `vol` scales them (the accompaniment plays under the player's own part).
+    voice(part, p, len = 0.4, at = ac.currentTime, vol = 1) {
+      const f = 440 * 2 ** ((p - 69) / 12);
+      if (part === 'triangle' || !p) {
+        [2960, 4350, 6120].forEach((x, i) => tone(x, at, 0.9 - i * 0.2, 0.03 * vol));
+      } else if (part === 'bass') {
+        const ring = Math.min(1.1, Math.max(0.25, len * 1.2));
+        tone(f, at, ring, 0.22 * vol, 'triangle');
+        tone(f * 2, at, 0.12, 0.05 * vol, 'square');
+      } else if (part === 'second') {
+        const ring = Math.min(1.8, Math.max(0.3, len * 1.3));
+        tone(f, at, ring, 0.1 * vol);
+        tone(f * 2.003, at, ring * 0.6, 0.03 * vol);
+      } else {
+        const ring = Math.min(1.4, Math.max(0.25, len * 1.6));
+        tone(f, at, ring, 0.16 * vol);
+        tone(f * 2, at, ring * 0.5, 0.05 * vol);
+        tone(f * 3, at, 0.08, 0.02 * vol, 'triangle');
+      }
+    },
+    now() { return ac.currentTime; },
+    close() { ac.close(); },
+    resume() { if (ac.state === 'suspended') ac.resume(); },
     knock() {
       const t = ac.currentTime;
       [0, 0.17, 0.34].forEach((d) => { tone(95, t + d, 0.12, 0.3, 'triangle'); tone(240, t + d, 0.03, 0.06, 'square'); });
@@ -86,4 +111,27 @@ export function playNote(p, len, on) {
   if (!on) return;
   if (!synth) synth = make();
   synth?.note(p, len);
+}
+
+// One note of a part (SnowCarols.jsx): now, or `delay` seconds from now.
+export function playVoice(part, p, len, on, delay = 0, vol = 1) {
+  if (!on) return;
+  if (!synth) synth = make();
+  if (synth) synth.voice(part, p, len, synth.now() + Math.max(0, delay), vol);
+}
+
+// A whole performance laid out on the audio clock: notes = [{ part, at (s from start), len (s), p }].
+// Returns a stop function (it silences what hasn't started by muting the master: notes already
+// scheduled on a closed context never sound, so a fresh context is used for each listen).
+export function playPerformance(notes, on) {
+  if (!on || !notes.length) return () => {};
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return () => {};
+  const keep = synth;
+  synth = make();
+  const mine = synth;
+  const t0 = mine.now() + 0.15;
+  for (const n of notes) mine.voice(n.part, n.p, n.len, t0 + n.at, 1);
+  synth = keep;
+  return () => { try { mine.close(); } catch { /* already closed */ } };
 }

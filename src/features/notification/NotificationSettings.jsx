@@ -31,6 +31,12 @@ export const PUSH_GROUPS = [
       { key: 'system', label: 'Storyteller broadcasts', hint: 'Announcements sent to every player.' },
     ],
   },
+  {
+    title: 'Snow game',
+    items: [
+      { key: 'snow', label: 'Κάλαντα at your door', hint: 'When a παρέα sings at your door and waits for your answer.' },
+    ],
+  },
 ];
 
 export const COMMS_KEYS = ['chat', 'mail', 'notes'];
