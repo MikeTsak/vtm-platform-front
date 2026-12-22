@@ -111,6 +111,23 @@
   display: none; will-change: transform;
 }
 
+/* the grass day's gardener, on every page: a vampire Santa with a mower (snowArt SantaMower) */
+.santa { position: fixed; left: 0; bottom: 0; z-index: 9991; width: 150px; pointer-events: none; will-change: transform; transform: translate3d(-200px, 0, 0); }
+.santa svg { display: block; width: 100%; overflow: visible; }
+.santaBob { animation: bob 0.3s ease-in-out infinite alternate; }
+.santaLeg { transform-origin: 68px 92px; animation: santaStep 0.6s ease-in-out infinite alternate; }
+.santaLeg2 { animation-delay: -0.6s; }
+@keyframes santaStep { from { transform: rotate(-20deg); } to { transform: rotate(20deg); } }
+.santaCape { transform-origin: 58px 56px; animation: santaCape 0.9s ease-in-out infinite alternate; }
+@keyframes santaCape { from { transform: rotate(-3deg); } to { transform: rotate(9deg) scaleX(1.06); } }
+.santaPom { transform-origin: 44px 10px; animation: santaCape 0.45s ease-in-out infinite alternate; }
+.santaShake { animation: santaShake 0.12s linear infinite alternate; }
+@keyframes santaShake { to { transform: translate(0.6px, -1.2px); } }
+.santaWheel { transform-origin: 122px 115px; animation: santaWheel 0.7s linear infinite; }
+@keyframes santaWheel { to { transform: rotate(360deg); } }
+@media (max-width: 700px) { .santa { width: 104px; } }
+@media (prefers-reduced-motion: reduce) { .santa * { animation: none; } }
+
 /* the animated tool (Blood Sorcery auto-clean) gliding along the pile */
 .worker {
   position: fixed; left: 0; bottom: 6px; z-index: 9991; width: 44px; height: 44px;
@@ -221,5 +238,11 @@
 .marketNews b { color: #ffb000; text-shadow: none; }
 .marketNews .casinoGo { background: #ffb000; color: #0b2219; }
 .marketNews .casinoX { color: #f4f7f2; }
+.chipGrass { background: radial-gradient(circle at 35% 30%, #cdeeff, #7fc4ea); }
+.grassNews { background: #2f6b1a; box-shadow: inset 0 0 0 2px #8ede5a, 4px 4px 0 #1e1b2e; }
+.grassNews b { color: #ffd23f; text-shadow: none; }
+.grassNews .casinoGo { background: #8ede5a; }
+.grassMark { width: 34px; height: 34px; flex: none; }
+.grassMark svg { width: 100%; height: 100%; display: block; }
 @keyframes casinoIn { from { transform: translate(-50%, -30px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .casinoNews { animation: none; } }

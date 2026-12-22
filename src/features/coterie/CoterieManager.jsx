@@ -305,13 +305,18 @@ export default function CoterieManager({ adminMode = false }) {
     if (!detail) return false;
     setBusy(true);
     try {
-      const { data } = await api.post(`/coteries/${detail.coterie.id}/contribute`, {
-        character_entry_id: characterEntryId,
+      const send = (extra) => api.post(`/coteries/${detail.coterie.id}/contribute`, { character_entry_id: characterEntryId, ...extra });
+      // Retainers dots already used by the player's own retainers only go in together with them.
+      const { data } = await send().catch((e) => {
+        const d = e.response?.data;
+        if (d?.code !== 'RETAINER_DOTS_IN_USE' || !d.can_bring || !window.confirm(`${d.error}\n\nMove them into the coterie with the dots?`)) throw e;
+        return send({ bring_retainers: true });
       });
       publish({
         message: `${data.contributed.name} now belongs to the coterie (rated ${data.contributed.dots}).`
           + (data.contributed.key === 'retainers'
-            ? ' On the Retainers page you can now build their sheets, or move one of your own retainers into the coterie.'
+            ? (data.contributed.retainers?.length ? ` ${data.contributed.retainers.join(', ')} joined it too.` : '')
+              + ' On the Retainers page you can now build their sheets, or move one of your own retainers into the coterie.'
             : ''),
         type: 'success',
       });

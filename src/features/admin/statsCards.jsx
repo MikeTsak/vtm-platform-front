@@ -3,11 +3,14 @@
 // Draws the cards the stats API returns (back/services/adminStats.js), on the
 // page and in the exported images (Poster). One component per card kind; a
 // card is sized in em, so the same card scales from the page to a square post.
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import FaGlyph from '../../ui/FaGlyph';
 import { symlogoWhite } from '../../data/clans';
 import { getDivisionName } from '../../constants/divisionNames';
 import { getD10Image } from '../../ui/dice3d/diceUi';
+import { Herd } from '../../components/grassArt';
+import { fmtSnow } from '../../components/snowArt';
+import { makeLawn } from '../../components/snowLawn';
 import s from '../../styles/Stats.module.css';
 
 const ACCENT = '#e66767';
@@ -97,7 +100,7 @@ function Bars({ card }) {
             <div className={s.barLabel}><Mark clan={it.clan} user={it.user} small /><span>{txt(it.label)}</span></div>
             <div className={s.barTrack}>
               <div className={s.bar} style={{ width: `${(it.value / max) * 82}%` }} />
-              <span className={s.barValue}>{num(it.value)}</span>
+              <span className={s.barValue}>{it.value >= 1e9 ? fmtSnow(it.value) : num(it.value)}</span>
             </div>
           </div>
         ))}
@@ -267,7 +270,49 @@ export function StatCard({ card }) {
   );
 }
 
+// Two sections of Admin > Snow wear the look of the game they count (user 12-22), on the page and in
+// the exported images: the grass day its field, the stock market its newspaper (services/snowPaper.js).
+export const skinOf = (section) => s[{ grass: 'grassSkin', market: 'marketSkin' }[section.id]] || '';
+
+function Field() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const lawn = makeLawn(ref.current, !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    const seen = new IntersectionObserver(([e]) => lawn.pause(!e.isIntersecting)); // no wind while nobody looks
+    seen.observe(ref.current);
+    return () => { seen.disconnect(); lawn.stop(); };
+  }, []);
+  return (
+    <div className={s.lawn} aria-hidden="true">
+      <canvas ref={ref} />
+      <Herd crew={[['rabbit', 3], ['ghoul', 2], ['sheep', 3], ['gangrel', 1], ['robot', 1]]} />
+    </div>
+  );
+}
+export const SkinBack = ({ section }) => (section.id === 'grass' ? <Field /> : null);
+
+const PAPER_DAY = new Intl.DateTimeFormat('el-GR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Athens' });
+function PaperHead({ section }) {
+  const items = (id) => section.cards.find((c) => c.id === id)?.items || [];
+  const bust = items('snow.market.busts').at(-1);
+  const stocks = items('snow.market.volume');
+  return (
+    <div className={s.paperHead}>
+      <div className={s.folio}><span>Έτος Α'</span><span>{PAPER_DAY.format(new Date())}</span><span>Τιμή: 1 νιφάδα</span></div>
+      <h2 className={s.sectionTitle}>Σοφοκλέους Street Journal</h2>
+      <div className={s.motto}>{section.title} · Τα στατιστικά της σεζόν</div>
+      {(bust || stocks.length > 0) && (
+        <div className={s.led}>
+          {bust && <span><i>ΕΚΤΑΚΤΟ</i> Πτώχευσε: {bust.name}</span>}
+          {stocks.map((x) => <span key={x.label}><b>{x.label}</b> {fmtSnow(x.value)}</span>)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SectionTitle({ section }) {
+  if (section.id === 'market') return <PaperHead section={section} />;
   return <h2 className={s.sectionTitle}><FaGlyph name={section.icon} style={em(0.9)} />{section.title}</h2>;
 }
 
@@ -421,20 +466,27 @@ export const thermalReportCss = (sideMm) => `
   footer { margin-top: 4mm; border-top: 3px solid #000; padding-top: 1.5mm; text-align: center; font-size: 8pt; }
 `;
 
+// A long list shrinks to stay inside the square.
+const squareFit = (card) => Math.min(1, ({ bars: 8.5, list: 7 }[card.kind] || Infinity) / ((card.items?.length || 0) + 1));
+
 /** The exported image: a wide poster of every section given, or a square holding one card. */
 export function Poster({ shape, title, periodLabel, sections, theme }) {
   const square = shape === 'square';
+  // one skin on the whole image when every section wears it, else each section keeps its own panel
+  const skin = sections.every((sec) => skinOf(sec) === skinOf(sections[0])) ? skinOf(sections[0]) : '';
   return (
-    <div className={`${s.poster} ${square ? s.posterSquare : s.posterWide} ${theme ? s[theme] : ''}`}>
+    <div className={`${s.poster} ${square ? s.posterSquare : s.posterWide} ${theme ? s[theme] : ''} ${skin}`}>
+      {skin && <SkinBack section={sections[0]} />}
       <header className={s.posterHead}>
         <div className={s.brand}><img src="/img/ATT-logo(1).webp" alt="" />EREBUS PORTAL</div>
         {title && <h1 className={s.posterTitle}>{title}</h1>}
         <div className={s.posterPeriod}>{periodLabel}</div>
       </header>
       {sections.map((sec) => (
-        <section key={sec.id} className={s.posterSection}>
+        <section key={sec.id} className={`${s.posterSection} ${skin ? '' : skinOf(sec)}`}>
+          {!skin && <SkinBack section={sec} />}
           <SectionTitle section={sec} />
-          {square ? <StatCard card={sec.cards[0]} /> : (
+          {square ? <div style={{ fontSize: `${squareFit(sec.cards[0])}em` }}><StatCard card={sec.cards[0]} /></div> : (
             <div className={s.posterGrid}>
               {sec.cards.map((c) => <div key={c.id} className={s[spanOf(c)] || undefined}><StatCard card={c} /></div>)}
             </div>

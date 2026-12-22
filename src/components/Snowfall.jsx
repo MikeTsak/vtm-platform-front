@@ -15,15 +15,19 @@
 // it, and golden flakes (every 1-3 min) roll a buff: Δώρο, Frenzy, Blood Rush.
 // Once the player owns helpers, the Δημοτική Υπηρεσία Καθαριότητας (switchable per device) shows
 // their tool sweeping the pile clear on its own. Scoring is all server-side.
+//
+// 25 December (snow_grass in the banner payload): the game is closed and grass falls instead of
+// snow; the chip opens SnowGrass.jsx, where the player touches grass.
 import React, { lazy, Suspense, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import api from '../core/api';
 import { AuthCtx } from '../core/AuthContext';
 import { roleFlags } from '../core/useRole';
-import { GoldenFlakeSvg, ToolIcon, VampirePlow, fmtSnow, giftLine, loadFont } from './snowArt';
+import { GoldenFlakeSvg, GrassIcon, SantaMower, ToolIcon, VampirePlow, fmtSnow, giftLine, loadFont } from './snowArt';
 import { sfx } from './snowSynth';
 import css from '../styles/Snow.module.css';
 
 const SnowGame = lazy(() => import('./SnowGame'));
+const SnowGrass = lazy(() => import('./SnowGrass'));
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const AUTO_KEY = 'att_snow_auto_off'; // auto-clean (Δημοτική Υπηρεσία Καθαριότητας) off on this device
 const MUTE_KEY = 'att_snow_mute';
@@ -56,6 +60,13 @@ export function setSnowLive(x) {
 }
 const liveSnap = () => serverLive;
 
+let serverGrass = false; // the grass day (GlobalBanner)
+export function setSnowGrass(on) {
+  serverGrass = !!on;
+  emit();
+}
+const grassSnap = () => serverGrass;
+
 export function toggleSnow() {
   writeFlag(KEY, !userOff());
   emit();
@@ -73,6 +84,8 @@ const MAX_PUFFS = 90;
 const FLEET = 'fleet';   // owning the Prince's Plow Fleet brings out the plow
 const AUTO_START = 0.3;  // the sweeper waits until the pile is this full (0..1)
 const AUTO_REST_SECS = 3;
+const LAWN_REGROW_SECS = 25;  // the grass day: mown grass is tall again after this
+const LAWN_REST_SECS = 4;     // and he comes back this soon
 const SWEEP_RADIUS = 22;
 // Pacing: an empty pile reaches ~half full in about this many seconds on any
 // screen; it slows near the top (soft cap) so it settles into drifts.
@@ -123,6 +136,7 @@ function carolNotice(d) {
 const CASINO_KEY = 'snow_casino_seen';
 const HAVEN_KEY = 'snow_haven_seen';
 const MARKET_KEY = 'snow_market_seen';
+const GRASS_KEY = 'snow_grass_seen';
 const athensDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens' }).format(new Date());
 const readSeen = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const markSeen = (key) => { try { localStorage.setItem(key, athensDay()); } catch { /* private mode */ } };
@@ -135,7 +149,11 @@ export default function Snowfall() {
   const workerElRef = useRef(null);
   const sweepRef = useRef(null);     // { rate } while helpers sweep the pile, else null
 
-  const [gs, setGs] = useState(null);            // server game state; null = can't play
+  const grass = useSyncExternalStore(subscribe, grassSnap);
+  const [touched, setTouched] = useState(null);  // grass day: GET /snow/grass; null = can't play
+  const [grassSeen, setGrassSeen] = useState(() => readSeen(GRASS_KEY));
+  const [gsLast, setGs] = useState(null);        // server game state; null = can't play
+  const gs = grass ? null : gsLast;              // closed on the grass day, whatever reply lands late
   const [canSee, setCanSee] = useState(false);   // golden flakes fall (players; admins too, for a look)
   const [autoOn, setAutoOn] = useState(() => !readFlag(AUTO_KEY));
   const [muted, setMuted] = useState(() => readFlag(MUTE_KEY));
@@ -168,8 +186,13 @@ export default function Snowfall() {
   sweepRef.current = sweeping ? { rate: gs.per_sec } : null;
 
   useEffect(() => {
-    if (!enabled || !user) { setGs(null); setCanSee(false); setOpen(false); return undefined; }
+    setOpen(false); setGs(null); setCanSee(false); setTouched(null); setGolden(null);
+    if (!enabled || !user) return undefined;
     let alive = true;
+    if (grass) {
+      api.get('/snow/grass').then(({ data }) => { if (alive) setTouched(data); }).catch(() => { /* no character: no grass */ });
+      return () => { alive = false; };
+    }
     api.get('/snow/me')
       .then(({ data }) => {
         if (!alive) return;
@@ -181,7 +204,7 @@ export default function Snowfall() {
       // No character: nobody to score. Admins still see the flake (the window explains).
       .catch(() => { if (alive) { setGs(null); setCanSee(roleFlags(user).isAdmin); } });
     return () => { alive = false; };
-  }, [enabled, user]);
+  }, [enabled, user, grass]);
 
   // a boolean, not gs.perks: gs is new on every reply and would restart the timer
   const goldenMore = !!gs?.perks?.some((x) => x.id === 'golden_more' && x.owned);
@@ -252,6 +275,7 @@ export default function Snowfall() {
     }
   }, []);
 
+  const openGrass = () => { markSeen(GRASS_KEY); setGrassSeen(athensDay()); setOpen(true); };
   const openGame = (tab = null) => {
     setStartTab(typeof tab === 'string' ? tab : null);
     setOpen(true);
@@ -299,7 +323,28 @@ export default function Snowfall() {
     let w = 0, h = 0, cols = 0, maxPile = 0, pile = new Float32Array(0), pileGrad = null, deposit = 0;
     let flakes = [], puffs = [], sparkles = [], raf = 0, t = 0, last = 0, frameN = 0;
     const mouse = { x: -1e4, y: -1e4, vx: 0 };
-    const worker = { x: 0, dir: 1, active: false, wait: 120, speed: 1 }; // wait in 60fps frames
+    const worker = { x: 0, dir: 1, active: false, wait: grass ? 30 : 120, speed: 1 }; // wait in 60fps frames
+
+    // The grass day: the lawn is grown from the start and grows back behind the vampire who mows it.
+    const lawnTop = (i) => maxPile * (0.68 + Math.sin(i * 0.05) * 0.1 + Math.sin(i * 0.017 + 2) * 0.12);
+    const mow = (dt) => {
+      const el = workerElRef.current;
+      const short = maxPile * 0.3;
+      for (let c = 0; c < cols; c++) pile[c] = Math.min(lawnTop(c), pile[c] + (maxPile * 0.5 * dt) / (LAWN_REGROW_SECS * 60));
+      if (!el) return;
+      const ew = el.offsetWidth;
+      const place = () => { el.style.transform = `translate3d(${worker.x}px,${-short + 3}px,0) scaleX(${worker.dir})`; };
+      if (calm) { worker.x = w * 0.12; place(); return; } // Reduce Motion: he stands there, admiring his work
+      if (worker.wait > 0) { worker.wait -= dt; worker.x = worker.dir > 0 ? -ew - 10 : w + 10; place(); return; }
+      worker.x += worker.dir * 1.7 * dt;
+      const blade = worker.x + ew / 2 + worker.dir * ew * 0.33; // the machine is in front of him
+      const from = Math.max(0, Math.round((worker.dir > 0 ? worker.x : blade) / COL)), to = Math.min(cols - 1, Math.round((worker.dir > 0 ? blade : worker.x + ew) / COL));
+      let cut = 0;
+      for (let c = from; c <= to; c++) if (pile[c] > short) { cut += pile[c] - short; pile[c] = short; }
+      if (cut > 1 && Math.random() < 0.5) puff(blade, h - short - 6, 3, -worker.dir * 1.6);
+      place();
+      if (worker.x > w + 20 || worker.x < -ew - 20) { worker.dir = -worker.dir; worker.wait = LAWN_REST_SECS * 60; }
+    };
 
     const spawn = (anywhere) => ({
       x: Math.random() * w,
@@ -319,12 +364,10 @@ export default function Snowfall() {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       cols = Math.ceil(w / COL) + 1;
       // Only a width change restarts the pile: mobile address bars fire height-only resizes while scrolling.
-      if (widthChanged) pile = new Float32Array(cols);
       maxPile = w < 700 ? 30 : Math.min(62, h * 0.085);
+      if (widthChanged) pile = grass ? Float32Array.from({ length: cols }, (_, i) => lawnTop(i)) : new Float32Array(cols);
       pileGrad = ctx.createLinearGradient(0, h - maxPile, 0, h);
-      pileGrad.addColorStop(0, '#ffffff');
-      pileGrad.addColorStop(0.55, '#e4eefa');
-      pileGrad.addColorStop(1, '#b5cae4');
+      (grass ? ['#7cc94a', '#4c9a2a', '#2f6b1a'] : ['#ffffff', '#e4eefa', '#b5cae4']).forEach((c, i) => pileGrad.addColorStop([0, 0.55, 1][i], c));
       const want = Math.round(Math.min(w < 700 ? 50 : 120, Math.round(w / 9)) * (calm ? 0.4 : 1));
       while (flakes.length < want) flakes.push(spawn(true));
       flakes.length = want;
@@ -413,22 +456,37 @@ export default function Snowfall() {
         const c = Math.min(cols - 1, Math.max(0, (f.x / COL) | 0));
         if (f.y + f.r >= h - pile[c]) {
           // soft cap: a tall column takes less, so the pile rounds off near the top
-          const v = deposit * (f.r / AVG_FLAKE_R) * Math.max(0, 1 - pile[c] / maxPile);
+          const v = grass ? 0 : deposit * (f.r / AVG_FLAKE_R) * Math.max(0, 1 - pile[c] / maxPile);
           addPile(c, v * 0.3); addPile(c - 1, v * 0.2); addPile(c + 1, v * 0.2); addPile(c - 2, v * 0.15); addPile(c + 2, v * 0.15);
           Object.assign(f, spawn(false));
           continue;
         }
         const p = f.r < 1.9 ? far : near;
+        if (grass) { // a cut blade, tumbling as it falls
+          const a = t * f.drift * 2 + f.sway, bx = Math.cos(a) * f.r * 2.6, by = Math.sin(a) * f.r * 2.6;
+          p.moveTo(f.x - bx, f.y - by);
+          p.lineTo(f.x + bx, f.y + by);
+          continue;
+        }
         p.moveTo(f.x + f.r, f.y);
         p.arc(f.x, f.y, f.r, 0, Math.PI * 2);
       }
-      ctx.fillStyle = 'rgba(225,236,255,0.5)';
-      ctx.fill(far);
-      ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      ctx.fill(near);
+      if (grass) {
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 1.4; ctx.strokeStyle = 'rgba(120,190,80,0.55)'; ctx.stroke(far);
+        ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(110,200,60,0.9)'; ctx.stroke(near);
+      } else {
+        ctx.fillStyle = 'rgba(225,236,255,0.5)';
+        ctx.fill(far);
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.fill(near);
+      }
 
-      autoClean(dt);
-      if (frameN % 3 === 0) relax();
+      if (grass) mow(dt);
+      else {
+        autoClean(dt);
+        if (frameN % 3 === 0) relax();
+      }
 
       // the pile: shaded body, then a bright lit edge
       ctx.beginPath();
@@ -439,9 +497,16 @@ export default function Snowfall() {
       ctx.fillStyle = pileGrad;
       ctx.fill();
       ctx.beginPath();
-      for (let i = 0; i < cols; i++) (i ? ctx.lineTo : ctx.moveTo).call(ctx, i * COL, h - pile[i]);
-      ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-      ctx.lineWidth = 1.4;
+      if (grass) { // the lawn's edge: a blade per column, bending as the wind rolls along the page
+        for (let i = 0; i < cols; i++) {
+          const up = (9 + (i * 7) % 13) * Math.max(0.25, Math.min(1, pile[i] / (maxPile * 0.62) - 0.25)), x = i * COL, y = h - pile[i];
+          const lean = calm ? 0 : (Math.sin(i * 0.045 - t * 3) * 0.45 + Math.sin(i * 0.13 - t * 5) * 0.2 + 0.2) * up;
+          ctx.moveTo(x, y + 3);
+          ctx.quadraticCurveTo(x + lean * 0.2, y - up * 0.6, x + lean + (i % 3) - 1, y - up);
+        }
+      } else for (let i = 0; i < cols; i++) (i ? ctx.lineTo : ctx.moveTo).call(ctx, i * COL, h - pile[i]);
+      ctx.strokeStyle = grass ? '#6abf3a' : 'rgba(255,255,255,0.95)';
+      ctx.lineWidth = grass ? 2 : 1.4;
       ctx.stroke();
 
       // glints on the surface
@@ -460,9 +525,9 @@ export default function Snowfall() {
         ctx.fillRect(x - 2.5, y - 0.5, 5, 1);
       }
 
-      // thrown snow
+      // thrown snow, or cut grass
       if (puffs.length) {
-        ctx.fillStyle = 'rgba(255,255,255,0.95)';
+        ctx.fillStyle = grass ? '#8fd14f' : 'rgba(255,255,255,0.95)';
         ctx.beginPath();
         for (let i = puffs.length - 1; i >= 0; i--) {
           const p = puffs[i];
@@ -499,9 +564,9 @@ export default function Snowfall() {
       window.removeEventListener('pointercancel', onUp);
       document.documentElement.removeEventListener('mouseleave', onLeave);
     };
-  }, [enabled]);
+  }, [enabled, grass]);
 
-  useEffect(() => { if (toast) loadFont(); }, [toast]); // toasts use the game's handwriting too
+  useEffect(() => { if (toast || touched !== null) loadFont(); }, [toast, touched]); // toasts use the game's handwriting too
   if (!enabled) return null;
   const hasFleet = !!gs?.helpers?.some((x) => x.id === FLEET && x.owned > 0);
   return (
@@ -512,6 +577,7 @@ export default function Snowfall() {
         className="no-print"
         style={{ position: 'fixed', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 9990 }}
       />
+      {grass && <SantaMower ref={workerElRef} className={`${css.santa} no-print`} />}
       {sweeping && (hasFleet
         ? <VampirePlow ref={workerElRef} className={`${css.screenPlow} no-print`} />
         : <div ref={workerElRef} className={`${css.worker} no-print`} aria-hidden="true"><ToolIcon tier={gs.tool} /></div>)}
@@ -526,6 +592,24 @@ export default function Snowfall() {
               <span className="material-symbols-outlined">auto_fix_high</span>
             </button>
           )}
+        </div>
+      )}
+
+      {touched !== null && !open && (
+        <div className={`${css.chip} no-print`}>
+          <button type="button" className={`${css.chipTool} ${css.chipGrass}`} onClick={openGrass} aria-label="Touch grass" title="Touch grass">
+            <GrassIcon />
+          </button>
+        </div>
+      )}
+      {touched !== null && !open && grassSeen !== athensDay() && (
+        <div className={`${css.casinoNews} ${css.grassNews} no-print`} role="status">
+          <span className={css.grassMark}><GrassIcon /></span>
+          <span>The snow game is <b>closed</b>. It's Christmas! Go touch some grass.</span>
+          <button type="button" className={css.casinoGo} onClick={openGrass}>Touch grass</button>
+          <button type="button" className={css.casinoX} aria-label="Close" onClick={() => { markSeen(GRASS_KEY); setGrassSeen(athensDay()); }}>
+            <span className="material-symbols-outlined">close</span>
+          </button>
         </div>
       )}
 
@@ -595,7 +679,13 @@ export default function Snowfall() {
         </button>
       )}
 
-      {open && (
+      {open && touched !== null && (
+        <Suspense fallback={null}>
+          <SnowGrass gr={touched} setGr={setTouched} sound={sound} onClose={closeGame} />
+        </Suspense>
+      )}
+
+      {open && !grass && (
         <Suspense fallback={null}>
           <SnowGame
             gs={gs}

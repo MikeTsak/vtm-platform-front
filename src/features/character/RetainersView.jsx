@@ -120,6 +120,12 @@ const sheetOf = (c) => {
   if (typeof c.sheet !== 'string') return c.sheet;
   try { return JSON.parse(c.sheet) || {}; } catch { return {}; }
 };
+// Retainers dots on the character's own sheet: already paid for, so they cover
+// that many tiers of personal retainers (server: retainerCost in back/routes/characters.js).
+const retainerDots = (sheet) => [sheet?.advantages?.merits, sheet?.backgrounds].filter(Array.isArray).flat()
+  .filter(e => e && (e.id === 'backgrounds_retainers__retainers' || String(e.name || '').trim().toLowerCase() === 'retainers'))
+  .reduce((sum, e) => sum + (Number(e.dots) || 0), 0);
+
 const bloodGifts = (vampSheet) => {
   const rated = Object.entries(vampSheet?.disciplines || {}).filter(([d, v]) => d !== 'Thin-blood Alchemy' && Number(v) > 0);
   const top = Math.max(0, ...rated.map(([, v]) => Number(v)));
@@ -1169,7 +1175,7 @@ const WizardModal = ({ isOpen, tier, cost, domitorXp, clanDisciplines, ownedPowe
               disabled={validationErrors.length > 0 || (!isAdminBypass && !canAfford) || saving}
               className={styles.btnNextStitch}
             >
-              {saving ? "Processing..." : (isMigration ? (confirmLabel || "Complete Migration") : `Confirm & Pay ${cost} XP`)}
+              {saving ? "Processing..." : (isMigration ? (confirmLabel || "Complete Migration") : (cost > 0 ? `Confirm & Pay ${cost} XP` : 'Build Retainer (Free)'))}
               <span className="material-symbols-outlined">military_tech</span>
             </button>
           )}
@@ -1273,6 +1279,8 @@ export default function RetainersView() {
   // A ghoul of mine takes my highest-rated Discipline (Storytellers are free). A
   // sheet keeps showing what it already holds, so older gifts stay visible.
   const myGifts = useMemo(() => (isAdminBypass ? null : bloodGifts(sheetOf(character))), [character, isAdminBypass]);
+  const freeDots = Math.max(0, retainerDots(sheetOf(character)) - retainers.reduce((sum, r) => sum + Number(r.tier || 0), 0));
+  const tierCost = (addedTiers) => Math.max(0, addedTiers - freeDots) * 3;
   const giftDisciplines = (held) => [...new Set([
     ...Object.keys(myGifts || {}),
     ...Object.entries(held || {}).filter(([, v]) => v).map(([d]) => d),
@@ -1378,7 +1386,7 @@ export default function RetainersView() {
 
   const handleWizardConfirm = async (name, newSheet, pendingAvatar) => {
     const tier = wizardConfig.tier;
-    const cost = tier * 3;
+    const cost = tierCost(tier);
 
     const oldTier = retainers.find(r => r.id === wizardConfig.migrationId)?.tier || 0;
     const question = wizardConfig.coterie
@@ -1386,12 +1394,14 @@ export default function RetainersView() {
         ? `Save ${name} as a Tier ${tier} coterie retainer? Free: it uses the coterie's Retainers dots.`
         : `Bind ${name} to the coterie as a Tier ${tier} retainer? Free: it uses ${tier} of the coterie's Retainers dots.`)
       : wizardConfig.isUpgrade && !isAdminBypass
-        ? `Upgrade ${name} to Tier ${tier} for ${(tier - oldTier) * 3} XP from your character?`
+        ? `Upgrade ${name} to Tier ${tier} for ${tierCost(tier - oldTier)} XP from your character?`
         : wizardConfig.isMigration
           ? `Save ${name}'s Tier ${tier} sheet?`
           : isAdminBypass
             ? `Create ${name} as a Tier ${tier} retainer?`
-            : `Recruit ${name} as a Tier ${tier} retainer for ${cost} XP from your character? XP is not refunded.`;
+            : cost === 0
+              ? `Build ${name} as a Tier ${tier} retainer? Free: it uses ${tier} of your Retainers dots.`
+              : `Recruit ${name} as a Tier ${tier} retainer for ${cost} XP from your character? XP is not refunded.`;
     if (!window.confirm(question)) return;
 
     try {
@@ -1425,9 +1435,9 @@ export default function RetainersView() {
           xp: oldRetainer?.xp || 0
         });
         const updatedRetainer = res.data;
-        // The upgrade route charges the XP itself (3 per tier).
+        // The upgrade route charges the XP itself.
         if (wizardConfig.isUpgrade && !isAdminBypass && tierDiff > 0) {
-          setCharacter(prev => ({ ...prev, xp: prev.xp - (tierDiff * 3) }));
+          setCharacter(prev => ({ ...prev, xp: prev.xp - tierCost(tierDiff) }));
         }
         setRetainers(retainers.map(r => r.id === updatedRetainer.id ? updatedRetainer : r));
         setSelectedRetainerId(updatedRetainer.id);
@@ -1438,7 +1448,7 @@ export default function RetainersView() {
           await api.put(`/retainers/${updatedRetainer.id}/avatar`, formData);
         }
       } else {
-        // The create route charges the XP itself (3 per tier).
+        // The create route charges the XP itself.
         const res = await api.post(`/characters/${character.id}/retainers`, {
           name,
           tier,
@@ -1517,7 +1527,7 @@ export default function RetainersView() {
   const handleSaveSheet = async () => {
     if (!selectedRetainer || !draftSheet) return;
     const upTo = draftSheet.targetTier || selectedRetainer.tier;
-    const extra = upTo > selectedRetainer.tier ? ` Raising the Tier costs ${(upTo - selectedRetainer.tier) * 3} XP.` : '';
+    const extra = upTo > selectedRetainer.tier ? ` Raising the Tier costs ${tierCost(upTo - selectedRetainer.tier)} XP.` : '';
     if (!window.confirm(`Save the changes to ${selectedRetainer.name}?${extra}`)) return;
     try {
       setSaving(true);
@@ -1535,7 +1545,7 @@ export default function RetainersView() {
         xp: selectedRetainer.xp
       });
       // The upgrade route charges the XP itself (3 per tier).
-      if (tierDiff > 0) setCharacter(prev => ({ ...prev, xp: prev.xp - tierDiff * 3 }));
+      if (tierDiff > 0) setCharacter(prev => ({ ...prev, xp: prev.xp - tierCost(tierDiff) }));
       setRetainers(retainers.map(r => r.id === selectedRetainer.id ? { ...r, tier: targetTier, sheet: sheetToSave } : r));
       setIsEditing(false);
       setDraftSheet(null);
@@ -1673,7 +1683,7 @@ export default function RetainersView() {
 
   // Calculate upgrade cost dynamically
   const targetTier = draftSheet?.targetTier || selectedRetainer?.tier;
-  const upgradeCost = targetTier > (selectedRetainer?.tier || 0) ? (targetTier - selectedRetainer.tier) * 3 : 0;
+  const upgradeCost = targetTier > (selectedRetainer?.tier || 0) ? tierCost(targetTier - selectedRetainer.tier) : 0;
   const canAffordUpgrade = isAdminBypass || (character?.xp || 0) >= upgradeCost;
 
   if (loading) return <div style={{ padding: 40, color: '#fff' }}>Loading retainers...</div>;
@@ -1696,7 +1706,7 @@ export default function RetainersView() {
       <WizardModal
         isOpen={wizardConfig.isOpen}
         tier={wizardConfig.tier}
-        cost={wizardConfig.tier * 3}
+        cost={tierCost(wizardConfig.tier)}
         domitorXp={character.xp || 0}
         clanDisciplines={wizardDisciplines}
         ownedPowers={myGifts}
@@ -1919,10 +1929,27 @@ export default function RetainersView() {
               <span className="material-symbols-outlined" style={{ color: '#e0dedd' }}>person_add</span>
               Recruit New Retainers
             </h3>
+            {freeDots > 0 && (
+              <p style={{ color: '#e0dedd', opacity: 0.8, fontSize: '13px', margin: '8px 0' }}>
+                {freeDots} unassigned Retainers dot{freeDots > 1 ? 's' : ''} on your sheet. They are already paid for: only tiers past them cost XP.
+              </p>
+            )}
             <div className={styles.shopList}>
-              <MarketplaceRow title="Tier 1 Pawn" cost={3} disabled={saving || (character.xp || 0) < 3} onBuy={() => handleOpenWizard(1)} />
-              <MarketplaceRow title="Tier 2 Associate" cost={6} disabled={saving || (character.xp || 0) < 6} onBuy={() => handleOpenWizard(2)} />
-              <MarketplaceRow title="Tier 3 Specialist" cost={9} disabled={saving || (character.xp || 0) < 9} onBuy={() => handleOpenWizard(3)} />
+              {['Pawn', 'Associate', 'Specialist'].map((title, i) => {
+                const tier = i + 1;
+                const cost = tierCost(tier);
+                return (
+                  <MarketplaceRow
+                    key={tier}
+                    title={`Tier ${tier} ${title}`}
+                    cost={cost}
+                    costLabel={cost === 0 ? `Free: uses ${tier} Retainers dot${tier > 1 ? 's' : ''}` : undefined}
+                    buttonLabel={cost === 0 ? 'Build' : 'Recruit'}
+                    disabled={saving || (character.xp || 0) < cost}
+                    onBuy={() => handleOpenWizard(tier)}
+                  />
+                );
+              })}
               {/* <MarketplaceRow title="Tier 4 Deadly Mortal" cost={12} disabled={saving || (character.xp || 0) < 12} onBuy={() => handleOpenWizard(4)} /> */}
             </div>
           </div>

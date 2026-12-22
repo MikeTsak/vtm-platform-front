@@ -19,13 +19,14 @@ export function loadFont() {
 }
 
 // Snow counts: whole numbers up to a million, then "1.234 million" and so on.
-// Past decillion it falls back to 1.23e+36: the DOUBLE columns hold ~1e308.
-const BIG = [[1e33, 'decillion'], [1e30, 'nonillion'], [1e27, 'octillion'], [1e24, 'septillion'], [1e21, 'sextillion'],
-  [1e18, 'quintillion'], [1e15, 'quadrillion'], [1e12, 'trillion'], [1e9, 'billion'], [1e6, 'million']];
+// Every short-scale name up to uncentillion (1e306): the top of a DOUBLE, 1.8e308 (server: utils/bigNumber.js).
+const ONES = ['', 'un', 'duo', 'tre', 'quattuor', 'quin', 'sex', 'septen', 'octo', 'novem'];
+const TENS = ['dec', 'vigint', 'trigint', 'quadragint', 'quinquagint', 'sexagint', 'septuagint', 'octogint', 'nonagint', 'cent'];
+const BIG = ['million', 'billion', 'trillion', 'quadrillion', 'quintillion', 'sextillion', 'septillion', 'octillion', 'nonillion',
+  ...TENS.flatMap((t) => ONES.map((o) => `${o}${t}illion`))].slice(0, 101).map((name, i) => [Number(`1e${3 * i + 6}`), name]).reverse();
 export function fmtSnow(n) {
   n = Number(n) || 0;
   if (n < 0) return `-${fmtSnow(-n)}`; // a loss reads like a gain: "-1.715 quintillion"
-  if (n >= 1e36) return n.toExponential(3);
   for (const [v, name] of BIG) if (n >= v) return `${(Math.floor((n / v) * 1000) / 1000).toLocaleString('en-US')} ${name}`;
   return Math.floor(n).toLocaleString('en-US');
 }
@@ -34,6 +35,22 @@ export function fmtSnow(n) {
 export const giftLine = (g) => (g.will
   ? `${g.from || 'Someone'} drank deep and left you ${fmtSnow(g.landed)} snow in their will`
   : `${g.from || 'A secret admirer'} sent you ${fmtSnow(g.landed)} snow`);
+
+// A tuft of grass (25 December, SnowGrass.jsx): five blades and a little earth.
+export function GrassIcon({ className }) {
+  return (
+    <svg viewBox="0 0 48 48" className={className} aria-hidden="true">
+      <g stroke="#1e1b2e" strokeWidth="1.6" strokeLinejoin="round">
+        <path d="M17 42 Q15 26 3 19 Q8 32 12 42 Z" fill="#4c9a2a" />
+        <path d="M31 42 Q33 26 45 19 Q40 32 36 42 Z" fill="#4c9a2a" />
+        <path d="M22 42 Q20 20 11 8 Q13 28 15 42 Z" fill="#6abf3a" />
+        <path d="M26 42 Q28 20 38 7 Q35 28 33 42 Z" fill="#6abf3a" />
+        <path d="M19 42 Q19 18 25 2 Q29 20 29 42 Z" fill="#8ede5a" />
+        <path d="M6 42 Q24 36 42 42 Q40 47 24 47 Q8 47 6 42 Z" fill="#7a4a24" />
+      </g>
+    </svg>
+  );
+}
 
 export function GoldenFlakeSvg() {
   return (
@@ -179,6 +196,55 @@ export const VampirePlow = forwardRef(function VampirePlow({ className = '', sty
         <span className={css.wheel} />
         <span className={css.wheel} />
       </div>
+    </div>
+  );
+});
+
+// The grass day's gardener: a vampire dressed as Santa, pushing a mower along the bottom of the page
+// (Snowfall.jsx moves him). Faces right; flip with scaleX(-1).
+const INKED = { stroke: '#1e1b2e', strokeWidth: 3, strokeLinejoin: 'round', strokeLinecap: 'round' };
+export const SantaMower = forwardRef(function SantaMower({ className = '' }, ref) {
+  return (
+    <div ref={ref} className={className} aria-hidden="true">
+      <svg viewBox="0 0 170 130" className={css.santaBob}>
+        <g {...INKED}>
+          {/* the cape, flying behind him */}
+          <path className={css.santaCape} fill="#2a1030" d="M58 50 Q34 58 22 82 Q14 98 4 100 Q14 104 22 101 Q22 108 16 113 Q30 112 38 103 Q42 109 40 114 Q58 106 66 88 Z" />
+          <path className={css.santaCape} fill="#c1121f" stroke="none" d="M56 58 Q42 68 38 84 Q35 94 30 100 Q38 98 41 93 Q45 97 45 102 Q56 94 60 82 Z" />
+          {/* legs: black boots, in step */}
+          <g className={css.santaLeg}><path fill="#b3121d" d="M56 90 L54 108 H66 L68 90 Z" /><path fill="#241f33" d="M52 106 H67 V116 L76 120 V125 H52 Z" /></g>
+          <g className={`${css.santaLeg} ${css.santaLeg2}`}><path fill="#d61f2c" d="M66 90 L66 108 H78 L79 90 Z" /><path fill="#3a3350" d="M64 106 H79 V116 L88 120 V125 H64 Z" /></g>
+          {/* the coat, with the belly he borrowed */}
+          <path fill="#e02634" d="M52 54 Q66 46 80 54 Q94 70 88 92 Q70 100 50 92 Q44 72 52 54 Z" />
+          <path fill="#fffaf0" d="M48 87 Q69 97 90 87 L91 96 Q69 106 47 96 Z" />
+          <path fill="#241f33" d="M47 73 Q69 82 92 73 L92 81 Q69 90 47 81 Z" /><rect x="69" y="74" width="13" height="12" rx="2" fill="#ffd23f" /><path fill="none" d="M75 78 v4" />
+          {/* the cape's collar */}
+          <path fill="#2a1030" d="M50 58 Q42 42 46 34 Q56 42 62 54 Z" />
+          {/* the head: widow's peak, pointed ear, a beard on an elastic, fangs */}
+          <path fill="#e6e3ee" d="M50 32 Q50 16 68 15 Q88 16 88 34 Q88 52 70 53 Q51 52 50 32 Z" />
+          <path fill="#e6e3ee" d="M57 36 Q48 28 44 22 Q43 36 54 42 Z" />
+          <path fill="#241f33" d="M50 30 Q50 14 70 14 Q88 16 88 28 Q82 21 76 27 Q72 21 66 22 Q58 24 57 34 Z" />
+          <path fill="none" d="M69 29 L77 31 M82 31 L88 29" />
+          <circle cx="75" cy="35" r="2.600" fill="#e02634" strokeWidth="1.500" /><circle cx="85" cy="35" r="2.300" fill="#e02634" strokeWidth="1.500" />
+          <path fill="#fffaf0" d="M58 41 Q66 44 72 42 Q80 39 90 43 Q96 52 88 58 Q88 66 80 65 Q74 71 68 65 Q60 66 60 58 Q54 50 58 41 Z" />
+          <path fill="#5a0f1c" strokeWidth="2" d="M72 47 Q80 50 88 47 Q86 54 80 54 Q74 54 72 47 Z" /><path fill="#fff" strokeWidth="1.200" d="M75 48.500 l1.500 5 l2 -4.500 Z M83 49 l1.500 4.500 l2 -5 Z" />
+          {/* the hat */}
+          <path fill="#e02634" d="M50 20 Q54 0 74 3 Q58 4 42 6 Q32 8 30 18 Q38 14 46 16 Z" />
+          <path fill="#e02634" d="M50 21 Q56 1 72 3 Q86 7 88 21 Z" /><path fill="#fffaf0" d="M47 17 Q68 10 90 18 Q93 24 89 27 Q68 19 49 27 Q44 23 47 17 Z" />
+          <circle className={css.santaPom} cx="29" cy="21" r="6.500" fill="#fffaf0" />
+          {/* the machine */}
+          <g className={css.santaShake}>
+            <path fill="none" stroke="#1e1b2e" strokeWidth="7" d="M128 98 L104 66 H96" /><path fill="none" stroke="#9aa3b2" strokeWidth="3" d="M128 98 L104 66 H96" />
+            <path fill="#ffb703" d="M112 100 Q114 86 130 86 H148 Q162 88 164 104 V112 H112 Z" /><path fill="#e02634" stroke="none" d="M115 103 H162 V107 H115 Z" />
+            <path fill="#5b5b6b" d="M126 86 V74 H148 V86 Z" /><path fill="none" strokeWidth="2" d="M131 78 v5 M137 78 v5 M143 78 v5" /><path fill="#e02634" d="M130 74 V69 H144 V74 Z" />
+            <path fill="#fff" strokeWidth="1.500" d="M146 112 l2.500 7 l3 -7 Z M154 112 l2.500 7 l3 -7 Z" /><circle cx="155" cy="96" r="3" fill="#e02634" strokeWidth="2" />
+          </g>
+          <g className={css.santaWheel}><circle cx="122" cy="115" r="10" fill="#2f2b3d" /><path fill="none" stroke="#9aa3b2" strokeWidth="2" d="M122 109 V121 M116 115 H128" /></g>
+          {/* the arm over it all, white cuff, black glove */}
+          <path fill="none" strokeWidth="15" d="M64 62 Q74 74 92 68" /><path fill="none" stroke="#e02634" strokeWidth="9.500" d="M64 62 Q74 74 92 68" />
+          <path fill="#fffaf0" d="M87 62 L95 61 L97 73 L89 75 Z" /><circle cx="101" cy="66.500" r="6" fill="#3a3350" />
+        </g>
+      </svg>
     </div>
   );
 });

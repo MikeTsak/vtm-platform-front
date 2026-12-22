@@ -11,7 +11,7 @@ import html2canvas from 'html2canvas';
 import api, { formatApiError } from '../../core/api';
 import FaGlyph from '../../ui/FaGlyph';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { StatCard, Poster, SectionTitle, spanOf, ThermalReport, thermalReportCss } from './statsCards';
+import { StatCard, Poster, SectionTitle, SkinBack, skinOf, spanOf, ThermalReport, thermalReportCss } from './statsCards';
 import { PAGE_CHOICES, printDocument, saveThermalPageMm, thermalPageMm, thermalSideMm } from './thermalPrint';
 import s from '../../styles/Stats.module.css';
 
@@ -96,10 +96,15 @@ export default function StatsTab({ endpoint = '/admin/stats', defaultTitle = 'At
     await Promise.all([...node.querySelectorAll('img')].map((img) => (img.complete ? null
       : new Promise((resolve) => { img.onload = resolve; img.onerror = resolve; }))));
     await document.fonts?.ready;
+    if (node.querySelector('canvas')) await new Promise((resolve) => { setTimeout(resolve, 150); }); // the lawn paints itself on its first frame
+    // html2canvas finds each font's baseline with an inline <img>; the site's reset makes images
+    // blocks, and every text in the poster sank a few pixels, out of its box.
+    const inline = document.head.appendChild(document.createElement('style'));
+    inline.textContent = 'body > div > img[width="1"] { display: inline !important; }';
     const canvas = await html2canvas(node, {
       backgroundColor: '#0c0a0b', scale: 2, useCORS: true, logging: false,
       onclone: (doc) => { const stage = doc.querySelector('[data-stats-stage]'); if (stage) stage.style.opacity = '1'; },
-    });
+    }).finally(() => inline.remove());
     return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
   }
 
@@ -219,7 +224,8 @@ export default function StatsTab({ endpoint = '/admin/stats', defaultTitle = 'At
         {sections.map((sec) => {
           const ticked = sec.cards.filter((c) => !off.has(c.id)).length;
           return (
-            <section key={sec.id} className={s.section} style={{ marginBottom: '2em' }}>
+            <section key={sec.id} className={`${s.section} ${skinOf(sec)}`} style={{ marginBottom: '2em' }}>
+              <SkinBack section={sec} />
               <div className={s.sectionHead}>
                 <SectionTitle section={sec} />
                 <span className={s.count}>{ticked} / {sec.cards.length}</span>

@@ -305,3 +305,100 @@
 .snow .avatar, .snow .avatarSm { border: 2px solid #1e1b2e; box-sizing: border-box; }
 .snow .avatar { width: 2em; height: 2em; }
 .snow .avatarSm { width: 1.6em; height: 1.6em; }
+
+/* ---------------- Skins (Admin > Snow): a section that wears its own game's look ----------------
+   On a page section, on a section inside a mixed poster, or on a whole poster. The doubled class wins
+   over .snow, whatever the order. html2canvas rules apply here too. */
+
+/* the poster: lists and charts in two even columns, no empty third one */
+.grassSkin .posterGrid, .marketSkin .posterGrid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.grassSkin .posterGrid > div, .marketSkin .posterGrid > div { grid-column: span 2; }
+.grassSkin .posterGrid > .wide, .marketSkin .posterGrid > .wide, .grassSkin .posterGrid > div:has(.awardIcon) { grid-column: span 3; }
+.grassSkin .posterGrid > .wide:has(.tiles), .marketSkin .posterGrid > .wide:has(.tiles) { grid-column: span 4; }
+.grassSkin .barRow, .marketSkin .barRow { grid-template-columns: minmax(6em, 11.5em) 1fr; }
+
+/* The grass day: the field behind the title, the cards on the lawn */
+.grassSkin.grassSkin { --accent: #4c9a2a; --accent-soft: #b9e08a; position: relative; overflow: hidden; }
+.section.grassSkin.grassSkin, .posterSection.grassSkin {
+  background: linear-gradient(#3b5a0c, #2c4a0a); border: 4px solid var(--ink); border-radius: 28px 18px 32px 16px / 18px 30px 16px 28px;
+}
+.posterSection.grassSkin { padding: 1.4em; }
+.poster.grassSkin.grassSkin { background: linear-gradient(#3b5a0c, #2c4a0a); }
+.grassSkin > * { position: relative; }
+.grassSkin > .lawn { position: absolute; top: 0; left: 0; right: 0; height: 23em; }
+.lawn canvas { display: block; width: 100%; height: 100%; }
+.section.grassSkin > .sectionHead { margin-bottom: 15em; }
+.posterSection.grassSkin > .sectionTitle { margin-bottom: 7em; }
+.section.grassSkin > .sectionHead { border-bottom: 0; }
+.section.grassSkin .sectionHead .count, .section.grassSkin .linkBtn { text-shadow: 1px 1px 2px #1e3f86; }
+.poster.grassSkin > .lawn { height: 48em; }
+.posterWide.grassSkin .posterSection > .sectionTitle { margin-bottom: 13em; justify-content: center; }
+.posterSquare.grassSkin > .lawn { height: 100%; }
+.grassSkin.grassSkin .cardTitle, .grassSkin.grassSkin .awardTitle { color: #2f7d1a; }
+.grassSkin.grassSkin .heroValue { text-shadow: 3px 3px 0 #b9e08a; }
+.grassSkin.grassSkin.grassSkin .awardIcon { background: #b9e08a; }
+.grassSkin.grassSkin .barRow:nth-child(odd) .bar { background: #7cc94a; }
+.grassSkin.grassSkin .barRow:nth-child(even) .bar { background: #b9e08a; }
+.grassSkin.grassSkin .barRow:first-child .bar { background: #2f7d1a; }
+.grassSkin.grassSkin.grassSkin .pick[aria-pressed='true'] .check { background: #2f7d1a; }
+
+/* The stock market: its newspaper, with the ticker and the blue tables of a 2000s finance page */
+.marketSkin.marketSkin {
+  --hand: 'Times New Roman', 'Noto Serif', Times, serif;
+  --card: transparent; --ink: #17140f; --ink2: #3b352a; --muted: #6a6152; --line: #17140f; --grid: #17140f;
+  --accent: #003366; --accent-soft: #17140f; --red: #a11d1a; --paper: #f2ead8; --blue: #336699;
+}
+.section.marketSkin.marketSkin, .posterSection.marketSkin, .poster.marketSkin.marketSkin { background: #f2ead8; border: 1px solid #b9ad92; border-radius: 0; }
+.section.marketSkin { box-shadow: 3px 3px 0 #d8ccb0, 4px 4px 0 #8b8170, 7px 7px 0 #e6dcc4, 8px 8px 0 #8b8170; } /* the pages under it */
+.posterSection.marketSkin { padding: 1.6em; }
+.marketSkin .sectionHead { border-bottom: 0; }
+.marketSkin.marketSkin .sectionHead .count, .marketSkin.marketSkin .linkBtn { color: var(--ink); }
+.marketSkin.marketSkin .linkBtn { color: #0033cc; }
+.paperHead { flex: 1 0 100%; min-width: 0; color: #17140f; text-align: center; font-family: var(--hand); }
+.folio { display: flex; justify-content: space-between; gap: 1em; padding-bottom: 0.35em; border-bottom: 1px solid #17140f; font-size: 0.85em; font-weight: 700; }
+.marketSkin.marketSkin .sectionTitle {
+  display: block; margin: 0.12em 0 0.05em; font-family: 'Noto Serif Display', 'Times New Roman', serif !important; font-weight: 700; font-size: 4.2em; line-height: 1.15;
+  letter-spacing: -0.02em; color: #17140f; text-shadow: none;
+}
+.motto { font-style: italic; font-size: 1.15em; padding-bottom: 0.5em; border-bottom: 4px double #17140f; }
+.led {
+  display: flex; gap: 1.8em; overflow: hidden; margin-top: 0.6em; padding: 0.4em 0.8em; white-space: nowrap; text-align: left;
+  background: #000; color: #ffcc33; border: 2px solid #808080; font-family: 'Courier New', Courier, monospace; font-weight: 700; font-size: 1em;
+}
+.led span { flex: 0 0 auto; }
+.led b { color: #fff; }
+.led i { font-style: normal; color: #fff; background: #cc0000; padding: 0 0.4em; }
+.marketSkin.marketSkin .card { padding: 0.7em 0.2em 0.9em; border: 0; border-top: 3px solid var(--ink); border-radius: 0; box-shadow: none; transform: none !important; }
+.marketSkin.marketSkin.marketSkin .pick { border-radius: 0; }
+.marketSkin.marketSkin .cardTitle { color: var(--ink); font-weight: 700; font-size: 1.4em; line-height: 1.15; padding-right: 1.6em; }
+.marketSkin.marketSkin .heroValue { font-weight: 700; font-size: 3.4em; color: var(--ink); text-shadow: none; }
+.marketSkin .sub { font-style: italic; }
+/* the numbers: a quote table under a portal-blue bar */
+.marketSkin.marketSkin .tiles { gap: 0; border: 1px solid #99aacc; border-top: 1.1em solid var(--blue); background: #fff; font-family: Verdana, Tahoma, Arial, sans-serif; }
+.marketSkin .tiles > div { padding: 0.5em 0.7em; border-right: 1px solid #ccd6ea; border-bottom: 1px solid #ccd6ea; }
+.marketSkin .tiles > div:nth-child(odd) { background: #eef3fa; }
+.marketSkin.marketSkin .tileLabel { font-size: 0.72em; color: #336699; font-weight: 700; }
+.marketSkin.marketSkin .tileValue { font-size: 1.15em; font-weight: 700; }
+.marketSkin.marketSkin .tileSub { font-size: 0.68em; }
+.marketSkin.marketSkin.marketSkin .awardIcon { background: #17140f; color: #f2ead8; border: 0; border-radius: 0; box-shadow: none; }
+.marketSkin.marketSkin .awardTitle { color: var(--red); font-weight: 700; font-size: 1.05em; }
+.marketSkin.marketSkin .who { font-weight: 700; }
+.marketSkin.marketSkin.marketSkin .bar { height: 0.95em; border: 1px solid #001a33; border-radius: 0; background: #336699; }
+.marketSkin.marketSkin.marketSkin .barRow:first-child .bar { background: #003366; }
+.marketSkin.marketSkin .barLabel, .marketSkin.marketSkin .barValue { font-family: 'Courier New', Courier, monospace; font-weight: 700; }
+.marketSkin.marketSkin .listRow { border-top: 1px solid #b9ad92; }
+.marketSkin.marketSkin.marketSkin .rank { border: 0; background: none; border-radius: 0; font-weight: 700; }
+.marketSkin.marketSkin .avatar, .marketSkin.marketSkin .avatarSm { border-radius: 0; border: 1px solid #17140f; }
+.marketSkin.marketSkin .check { border-radius: 0; border: 1px solid #17140f; }
+.marketSkin.marketSkin.marketSkin .pick[aria-pressed='true'] .check { background: #17140f; color: #f2ead8; border-color: #17140f; }
+.poster.marketSkin.marketSkin .posterTitle { color: #17140f; text-shadow: none; font-weight: 700; font-size: 2em; }
+.poster.marketSkin.marketSkin .posterPeriod { color: var(--red); text-shadow: none; font-size: 1.1em; }
+.poster.marketSkin.marketSkin .brand { color: #17140f; background: none; border-color: #17140f; border-radius: 0; }
+.poster.marketSkin.marketSkin .posterFoot { color: var(--muted); border-top: 1px solid #17140f; }
+.posterSquare.marketSkin.marketSkin .sectionTitle { font-size: 2.6em; }
+.posterSquare .led { display: none; }
+.posterSquare .paperHead { flex: 0 0 auto; font-size: 0.7em; }
+@media (max-width: 700px) {
+  .section.marketSkin.marketSkin .sectionTitle { font-size: 2.1em; }
+  .section.marketSkin .folio { font-size: 0.7em; }
+}

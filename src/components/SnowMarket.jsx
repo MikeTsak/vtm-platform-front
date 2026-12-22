@@ -124,6 +124,9 @@ export default function SnowMarket({ gs, setGs, run, sound, onLeave }) {
   const balance = gs?.balance ?? mk?.balance ?? 0;
   const myValue = (mk?.mine?.h || []).reduce((a, x) => a + x.v, 0) + (mk?.mine?.follow?.value || 0);
   const closed = mk?.closed;
+  // ΕΣΠΑ (the admin's seat): its own box on the side, and the last hour's move in the tape and the flash (the badge says the name)
+  const espa = (mk?.feed || []).filter((f) => f.name === 'ΕΣΠΑ').slice(0, 5);
+  const espaNow = !closed && espa[0] && mk.now - espa[0].ms < 3600e3 ? feedLine({ ...espa[0], name: '' }).trim() : null;
   // Γενικός Δείκτης: 1000 x the geometric mean of the clan and city companies against their opening
   const idx = useMemo(() => {
     const base = stocks.filter((s) => s.kind !== 'co');
@@ -156,7 +159,7 @@ export default function SnowMarket({ gs, setGs, run, sound, onLeave }) {
           <span>{DATE.format(now)}</span>
           <span>{!mk ? '' : closed ? 'Η αγορά έκλεισε. Τα δώρα μοιράστηκαν.' : <>Ο Άγιος Κάιν μοιράζει τα δώρα σε <b>{left(mk.close_ms - now)}</b></>}</span>
         </div>
-        {stocks.length > 0 && <Tape stocks={stocks} />}
+        {stocks.length > 0 && <Tape stocks={stocks} espa={espaNow} />}
 
         {!mk ? <p className={css.loading}>{err || 'Φόρτωση σελίδας… Παρακαλούμε περιμένετε.'}</p> : (
           <>
@@ -168,6 +171,7 @@ export default function SnowMarket({ gs, setGs, run, sound, onLeave }) {
               ))}
             </nav>
             {mk.news?.[0] && <p className={css.flash}><b className={css.blink}>ΕΚΤΑΚΤΟ</b>{mk.news[0].text}</p>}
+            {espaNow && <p className={css.flash}><b className={css.espa}>ΕΣΠΑ</b>{espaNow}</p>}
             {(err || note) && <p className={err ? css.err : css.note} role="status">{err || note}</p>}
             <div className={css.cols}>
               <main className={css.main}>
@@ -184,7 +188,8 @@ export default function SnowMarket({ gs, setGs, run, sound, onLeave }) {
                     <div><dt>Κέρδη/Ζημιές</dt><dd className={tone(mk.mine.net)}>{fmtSnow(mk.mine.net)}</dd></div>
                   </dl>
                 </Box>
-                <Feed feed={mk.feed} />
+                <Feed title="Κινήσεις ΕΣΠΑ" feed={espa} times />
+                <Feed title="Τελευταίες κινήσεις" feed={mk.feed} />
               </aside>
             </div>
           </>
@@ -209,12 +214,13 @@ function Box({ title, children, className = '' }) {
   );
 }
 
-function Tape({ stocks }) {
+function Tape({ stocks, espa }) {
   const items = stocks.map((s) => (
     <span key={s.t} className={css.tapeItem}>
       <b>{s.t}</b> {price(s.p)} <i className={tone(s.chg)}>{s.chg >= 0 ? '▲' : '▼'} {pct(s.chg)}</i>
     </span>
   ));
+  if (espa) items.unshift(<span key="espa" className={css.tapeItem}><em className={css.espa}>ΕΣΠΑ</em> {espa}</span>);
   return (
     <div className={css.tape} aria-hidden="true">
       <div className={css.tapeRun} style={{ '--n': stocks.length }}>{items}{items}</div>
@@ -232,7 +238,7 @@ function Board({ mk, sel, setSel, act, busy, balance, bySym }) {
       <button type="button" className={`${css.row} ${sel === s.t ? css.rowOn : ''}`} onClick={() => setSel(sel === s.t ? null : s.t)} aria-expanded={sel === s.t}>
         <span className={css.sym}>{s.t}</span>
         <span className={css.coName}>
-          {s.risk > 0.5 && <em className={css.danger}>ΚΙΝΔΥΝΟΣ</em>}{s.name}
+          {s.risk > 0.5 && <em className={css.danger}>ΚΙΝΔΥΝΟΣ</em>}{s.espa && <em className={css.espa} title="Χρηματοδοτείται από το ΕΣΠΑ">ΕΣΠΑ</em>}{s.name}
           {(s.kind === 'co' || s.busts > 0) && <small>{s.kind === 'co' ? `από ${s.founder_name}` : ''}{s.kind === 'co' && s.busts ? ', ' : ''}{s.busts ? `πτώχευσε ${s.busts === 1 ? 'μία φορά' : `${s.busts} φορές`}` : ''}</small>}
         </span>
         <Spark pts={s.m} up={s.chg >= 0} />
@@ -342,11 +348,12 @@ function BondInsure({ mk, st, act, busy, balance, amt }) {
 
 const saleNote = (f) => `Πούλησες για ${fmtSnow(f.snow)}: ${f.net >= 0 ? 'κέρδος' : 'ζημιά'} ${fmtSnow(Math.abs(f.net))}, στον πίνακα.`;
 
-function Feed({ feed }) {
+const HM = new Intl.DateTimeFormat('el-GR', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+function Feed({ title, feed, times }) {
   if (!feed?.length) return null;
   return (
-    <Box title="Τελευταίες κινήσεις" className={css.feed}>
-      <ul>{feed.slice(0, 12).map((f, i) => <li key={`${f.ms}-${i}`}>{feedLine(f)}</li>)}</ul>
+    <Box title={title} className={css.feed}>
+      <ul>{feed.slice(0, 12).map((f, i) => <li key={`${f.ms}-${i}`}>{feedLine(f)}{times && <small> ({HM.format(f.ms)})</small>}</li>)}</ul>
     </Box>
   );
 }
