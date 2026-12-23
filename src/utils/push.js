@@ -1,5 +1,9 @@
 import api from '../core/api';
 
+// Every register() must use this same URL. It changes whenever service-worker.js does (vite.config.js).
+/* global __SW_HASH__ */
+export const SW_URL = `/service-worker.js?v=${__SW_HASH__}`;
+
 /**
  * Utility for Web Push API integration
  */
@@ -74,7 +78,7 @@ function sameKey(a, b) {
 export async function syncWebPush() {
   if (getPushUnsupportedReason() || Notification.permission !== 'granted') return null;
 
-  const registration = await navigator.serviceWorker.register('/service-worker.js', { scope: '/' });
+  const registration = await navigator.serviceWorker.register(SW_URL, { scope: '/' });
   await navigator.serviceWorker.ready;
 
   const vapidRes = await api.get('/push/vapidPublicKey');

@@ -30,7 +30,7 @@ self.addEventListener('activate', (event) => {
 // The sheet cache holds personal data: the app deletes it on logout and on
 // login (src/core/AuthContext.jsx), and the cache-clearing pages wipe everything.
 // Pages are told when they are seeing saved data (OfflineBanner listens).
-const STATIC_CACHE = 'erebus-static-v1';
+const STATIC_CACHE = 'erebus-static-v2'; // v2: v1 could hold HTML saved as a JS chunk (see usable)
 const SHEET_CACHE = 'erebus-sheet-v1';
 const STATIC_MAX = 400; // ponytail: FIFO cap, old deploys' chunks age out; LRU if it ever matters
 
@@ -73,11 +73,19 @@ async function networkFirstSheet(event) {
   }
 }
 
+// No file under /assets/ or /img/ is HTML. The host has answered some of them with
+// an HTML page and status 200; cached, that broke the page on every reload with
+// "Failed to fetch dynamically imported module" (23 Dec 2026, two players locked out).
+const usable = (res) => res.ok && !/text\/html/i.test(res.headers.get('content-type') || '');
+
 async function cacheFirstStatic(event) {
-  const cached = await caches.match(event.request, { cacheName: STATIC_CACHE });
-  if (cached) return cached;
-  const res = await fetch(event.request);
-  if (res.ok) event.waitUntil(putCapped(STATIC_CACHE, event.request, res.clone(), STATIC_MAX));
+  // A cache that cannot be read must not block the network.
+  const cached = await caches.match(event.request, { cacheName: STATIC_CACHE }).catch(() => undefined);
+  if (cached && usable(cached)) return cached;
+  let res = await fetch(event.request);
+  // Same bad answer kept by the browser's own HTTP cache: ask the server again.
+  if (res.ok && !usable(res)) res = await fetch(event.request, { cache: 'reload' });
+  if (usable(res)) event.waitUntil(putCapped(STATIC_CACHE, event.request, res.clone(), STATIC_MAX));
   return res;
 }
 

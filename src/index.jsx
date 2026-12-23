@@ -6,6 +6,7 @@ import './bones/registry';
 import App from './core/App';
 import reportWebVitals from './reportWebVitals';
 import { onPreloadError } from './utils/lazyWithRetry';
+import { SW_URL } from './utils/push';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
@@ -31,7 +32,7 @@ window.addEventListener('vite:preloadError', (event) => onPreloadError(event, wi
 async function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     try {
-      await navigator.serviceWorker.register('/service-worker.js');
+      await navigator.serviceWorker.register(SW_URL);
     } catch (e) {
       console.warn('Service worker registration failed:', e);
     }

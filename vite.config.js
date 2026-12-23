@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { imagetools } from 'vite-imagetools';
@@ -40,6 +42,11 @@ export default defineConfig(async ({ mode }) => {
     : [];
 
   return {
+  // Goes in the worker's URL (src/utils/push.js SW_URL): the host's nginx cache kept serving the old
+  // service-worker.js after a deploy, even to a no-cache request (23 Dec 2026).
+  define: {
+    __SW_HASH__: JSON.stringify(createHash('md5').update(readFileSync(new URL('./public/service-worker.js', import.meta.url))).digest('hex').slice(0, 8)),
+  },
   esbuild: mode === 'production'
     ? { drop: ['debugger'], pure: ['console.log', 'console.debug', 'console.info'] }
     : undefined,
