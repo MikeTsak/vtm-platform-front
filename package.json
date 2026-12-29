@@ -50,6 +50,7 @@
     "dev:bones": "vite --mode bones",
     "build": "vite build",
     "bones": "boneyard-js build --url http://localhost:3002 --force",
+    "icons": "node scripts/icons.mjs",
     "preview": "vite preview",
     "doctor": "npx react-doctor@latest",
     "deploy": "vite build && node scripts/deploy.mjs",

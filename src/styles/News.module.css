@@ -1,5 +1,5 @@
 /* src/styles/News.module.css */
-@import url('https://fonts.googleapis.com/css2?family=Georgia&family=Playfair+Display:wght@500;800&display=swap');
+@import './fonts/News.css';
 
 .page {
   padding: 2.5rem 1.5rem;

@@ -4,13 +4,14 @@ import styles from '../../styles/Admin.module.css';
 import { Skeleton } from 'boneyard-js/react';
 import G6 from '@antv/g6';
 import RelationshipWeb from './RelationshipWeb';
+import Loading from '../../ui/Loading';
 
 const VIEWS = [
   { id: 'boons', label: 'Boons', blurb: 'Interactive directed graph of city-wide debts. Arrows point from Debtor to Creditor.' },
   { id: 'conversations', label: 'Conversations', blurb: 'Who talks to whom: direct and NPC messages, weighted by volume, for the selected timeframe.' },
 ];
 
-export default function AdminPrestationTab({ directMessages, npcMessages, npcs, users, characters }) {
+export default function AdminPrestationTab({ directMessages, npcMessages, messagesReady, loadMessages, npcs, users, characters }) {
   const [view, setView] = useState('boons');
   const [loading, setLoading] = useState(true);
   const [boons, setBoons] = useState([]);
@@ -29,6 +30,8 @@ export default function AdminPrestationTab({ directMessages, npcMessages, npcs, 
       })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => { if (view === 'conversations' && !messagesReady) loadMessages(); }, [view, messagesReady, loadMessages]);
 
   const ledger = useMemo(() => {
     const l = {};
@@ -183,7 +186,8 @@ export default function AdminPrestationTab({ directMessages, npcMessages, npcs, 
         ))}
       </div>
 
-      {view === 'conversations' && (
+      {view === 'conversations' && !messagesReady && <Loading />}
+      {view === 'conversations' && messagesReady && (
         <RelationshipWeb directMessages={directMessages} npcMessages={npcMessages} npcs={npcs} users={users} characters={characters} />
       )}
 

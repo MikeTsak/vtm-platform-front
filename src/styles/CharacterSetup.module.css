@@ -10,7 +10,7 @@
  * MeritsFlawsPicker.jsx. All custom properties are scoped under
  * .sheetRoot (never bare :root) so nothing leaks globally.
  */
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,400&display=swap');
+@import './fonts/CharacterSetup.css';
 
 /* ═══════════════════════════════════════════════
    1. ROOT + DESIGN TOKENS

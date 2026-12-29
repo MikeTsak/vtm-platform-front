@@ -1,7 +1,7 @@
 /* src/styles/DownTimes.module.css */
 
 /* Fonts */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@600;700&display=swap');
+@import './fonts/DownTimes.css';
 
 :root {
   --surface-container-lowest: #0e0e0e;

@@ -4,8 +4,8 @@
 
 /* ------------------------------- */
 
-/* Fonts */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700,900&family=Inter:wght@400;500;600&display=swap');
+/* Fonts: Cinzel and Inter come from index.html. No @import here: when one fails, the browser
+   reports this whole stylesheet as failed. */
 
 :root {
   --bg: #0b0a0c;

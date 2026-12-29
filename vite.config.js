@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { imagetools } from 'vite-imagetools';
@@ -27,6 +27,26 @@ const BONEYARD_ROUTES = [
   '/media/1'
 ];
 
+// The icon font holds only the icons listed in src/styles/fonts/icons.css; any other one shows up as
+// text ("expand_more"). Catches names written inside the icon element, plain or as `x ? 'a' : 'b'`.
+// ponytail: names held in variables and lookup tables are not seen; check those by eye.
+const iconCheck = {
+  name: 'icon-check',
+  apply: 'build',
+  buildStart() {
+    const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
+    const listed = new Set(read('./src/styles/fonts/icons.css').match(/icon_names=([a-z0-9_,]+)/)[1].split(','));
+    const missing = new Set();
+    for (const file of globSync('src/**/*.jsx', { cwd: import.meta.dirname })) {
+      for (const [, body] of read(`./${file.replaceAll('\\', '/')}`).matchAll(/material-symbols-outlined(?:[^>]|=>)*>([^<]*)</g)) {
+        const names = /^\s*[a-z0-9_]+\s*$/.test(body) ? [body.trim()] : [...body.matchAll(/[?:]\s*'([a-z0-9_]+)'/g)].map((m) => m[1]);
+        for (const n of names) if (!listed.has(n)) missing.add(`${n} (${file})`);
+      }
+    }
+    if (missing.size) this.error(`Icons missing from the icon font, run npm run icons -- <name>: ${[...missing].join(', ')}`);
+  },
+};
+
 // https://vitejs.dev/config/
 export default defineConfig(async ({ mode }) => {
   // The boneyard plugin launches headless Chromium on dev-server start AND after
@@ -52,6 +72,7 @@ export default defineConfig(async ({ mode }) => {
     : undefined,
   plugins: [
     react(),
+    iconCheck,
     // Generates multiple sizes of the clan symbol/logo images at build time
     // (see src/data/clans.js), those ship as one 330px/300px master each
     // today, downloaded in full by every consumer from a 14px badge up to a
@@ -78,6 +99,8 @@ export default defineConfig(async ({ mode }) => {
   },
   build: {
     outDir: 'build', // CRA defaults to build, whereas vite defaults to dist. This maintains compatibility.
+    // Fonts stay separate files: inlined ones would download even when no text needs them.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     chunkSizeWarningLimit: 2500, // Silences the warning for chunks under 2.5MB
     // Per-route CSS code splitting (Vite's default) is back on. It was
     // disabled as a workaround for the "black screen" bug: a dynamic

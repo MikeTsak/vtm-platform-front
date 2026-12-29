@@ -60,7 +60,6 @@ export default function AdminHomeTab({
   downtimes = [],
   diceRolls = [],
   xpLogs = [],
-  allMessages = [],
   premonitions = [],
   unreadPremonitionsCount = 0,
   setTab,

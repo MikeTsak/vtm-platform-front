@@ -1,7 +1,7 @@
 // src/features/admin/AdminChatLogsTab.jsx
 import FaGlyph from '../../ui/FaGlyph';
 import React, { useEffect, useLayoutEffect, useMemo, useState, useRef, useCallback } from 'react';
-import api from '../../core/api';
+import api, { formatApiError } from '../../core/api';
 import { formatEuDate } from '../../utils/dateFormatter';
 import styles from '../../styles/Admin.module.css';
 import MiniSearch from 'minisearch';
@@ -231,16 +231,18 @@ const UnreadBadge = ({ count, size = 'normal' }) => {
   );
 };
 
+const PAGE = 50;
+const REACTION_TABLE = { direct: 'chat_messages', npc: 'npc_messages', group: 'chat_group_messages' };
+
 /* ==================== MAIN COMPONENT ==================== */
-export default function AdminChatLogsTab({ messages, charIndex, npcMessages = [], groupMessages = [], chatGroups = [], npcs = [], onRefresh }) {
+// `version` goes up when the panel's Reload button is pressed.
+export default function AdminChatLogsTab({ charIndex, npcs = [], version = 0 }) {
   const [viewMode, setViewMode] = useState('direct');
 
   // State: Direct
   const [directSearch, setDirectSearch] = useState('');
   const debouncedDirectSearch = useDebouncedValue(directSearch);
   const [selectedConversationKey, setSelectedConversationKey] = useState(null);
-  const [currentMessages, setCurrentMessages] = useState([]);
-  const [currentParticipants, setCurrentParticipants] = useState({});
 
   // State: NPC
   const [npcSearch, setNpcSearch] = useState('');
@@ -250,144 +252,94 @@ export default function AdminChatLogsTab({ messages, charIndex, npcMessages = []
   const [npcConvoSearch, setNpcConvoSearch] = useState('');
   const debouncedNpcConvoSearch = useDebouncedValue(npcConvoSearch);
   const [selectedNpcConversation, setSelectedNpcConversation] = useState(null);
-  const [currentThread, setCurrentThread] = useState([]);
 
   // State: Group
   const [groupSearch, setGroupSearch] = useState('');
   const debouncedGroupSearch = useDebouncedValue(groupSearch);
   const [selectedGroup, setSelectedGroup] = useState(null);
-  const [groupThread, setGroupThread] = useState([]);
 
-  const [loading, setLoading] = useState({});
+  // The lists: DM conversations, groups, unread per NPC. Messages load per thread.
+  const [overview, setOverview] = useState(null);
+  const [overviewError, setOverviewError] = useState('');
+  const [refreshes, setRefreshes] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Reactions for whichever thread is currently open
+  // The open thread, newest page first; `focus` is a search result to land on (an object, so picking the same one again counts).
+  const [thread, setThread] = useState({ url: null, messages: [], hasMore: false, error: '' });
+  const [focus, setFocus] = useState(null);
+  const [loadingOlder, setLoadingOlder] = useState(false);
   const [reactionsByMsgId, setReactionsByMsgId] = useState({});
 
   // Global "search all messages" (content, not just contact names)
   const [globalQuery, setGlobalQuery] = useState('');
-  const debouncedGlobalQuery = useDebouncedValue(globalQuery, 200);
+  const debouncedGlobalQuery = useDebouncedValue(globalQuery, 300);
+  const [globalSearch, setGlobalSearch] = useState({ q: '', results: [], error: '' });
 
   const getCharInfoByUserId = useCallback((userId) => {
     const charEntry = Object.values(charIndex).find(c => c.user_id === Number(userId));
     return charEntry ? { name: charEntry.char_name, clan: charEntry.clan } : { name: 'None', clan: 'None' };
   }, [charIndex]);
 
-  const handleRefresh = async () => {
-    if (!onRefresh || refreshing) return;
+  useEffect(() => {
+    let active = true;
     setRefreshing(true);
-    try { await onRefresh(); } finally { setRefreshing(false); }
-  };
+    Promise.all([api.get('/admin/chat/overview'), api.get('/admin/chat/groups')])
+      .then(([o, g]) => {
+        if (!active) return;
+        setOverview({ direct: o.data.direct || [], npcUnread: o.data.npc_unread || [], groups: g.data.groups || [] });
+        setOverviewError('');
+      })
+      .catch(e => { if (active) setOverviewError(formatApiError(e, 'Could not load the chat logs')); })
+      .finally(() => { if (active) setRefreshing(false); });
+    return () => { active = false; };
+  }, [refreshes, version]);
 
-  // --- DIRECT MSG PROCESSING ---
-  const directConversations = useMemo(() => {
-    const groups = new Map();
-    for (const msg of messages) {
-      const id1 = Number(msg.sender_id);
-      const id2 = Number(msg.recipient_id);
-      if (!id1 || !id2) continue;
-      const ids = [id1, id2].sort((a, b) => a - b);
-      const key = ids.join('-');
-      const msgTimestamp = new Date(msg.created_at).getTime();
-
-      if (!groups.has(key)) {
-        // Names come with the message (the server resolves a retired
-        // character's archive account to that character); the users list,
-        // which leaves archive accounts out, is only the fallback.
-        const party = (id) => {
-          const side = Number(msg.sender_id) === id ? 'sender' : 'recipient';
-          const user = Object.values(charIndex).find(c => c.user_id === id);
-          const ch = getCharInfoByUserId(id);
-          return {
-            name: msg[`${side}_name`] || user?.display_name || `User ${id}`,
-            char: msg[`${side}_char_name`] || ch.name,
-            clan: msg[`${side}_clan`] || ch.clan,
-          };
-        };
-        const p1 = party(ids[0]), p2 = party(ids[1]);
-
-        groups.set(key, {
-          key, user1Id: ids[0], user2Id: ids[1],
-          user1Name: p1.name, user2Name: p2.name,
-          user1CharName: p1.char, user2CharName: p2.char,
-          user1Clan: p1.clan, user2Clan: p2.clan,
-          messages: [], latestTimestamp: 0, latestSnippet: '', unreadCount: 0,
-        });
-      }
-      const group = groups.get(key);
-      group.messages.push(msg);
-      if (!msg.read_at) group.unreadCount++;
-      if (msgTimestamp > group.latestTimestamp) {
-        group.latestTimestamp = msgTimestamp;
-        group.latestSnippet = msg.attachment_id && !msg.body ? <><FaGlyph name="fa-camera" size={15} style={{ marginRight: '0.5rem', verticalAlign: '-0.15em' }} />Attachment</> : msg.body;
-      }
-    }
-    groups.forEach(g => g.messages.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)));
-    return Array.from(groups.values()).sort((a, b) => b.latestTimestamp - a.latestTimestamp);
-  }, [messages, getCharInfoByUserId, charIndex]);
+  const chatGroups = useMemo(() => overview?.groups || [], [overview]);
+  const directConversations = useMemo(() => (overview?.direct || []).map(d => ({
+    key: `${d.user1_id}-${d.user2_id}`, user1Id: d.user1_id, user2Id: d.user2_id,
+    user1Name: d.user1_name, user2Name: d.user2_name,
+    user1CharName: d.user1_char_name, user2CharName: d.user2_char_name,
+    user1Clan: d.user1_clan, user2Clan: d.user2_clan,
+    latestTimestamp: d.last_at, unreadCount: d.unread,
+    latestSnippet: d.attachment_id && !d.snippet ? <><FaGlyph name="fa-camera" size={15} style={{ marginRight: '0.5rem', verticalAlign: '-0.15em' }} />Attachment</> : d.snippet,
+  })), [overview]);
 
   const filteredDirect = useMemo(() => {
     const q = debouncedDirectSearch.trim();
     if (!q) return directConversations;
-    const ms = new MiniSearch({ idField: 'key', fields: ['user1Name', 'user2Name', 'user1CharName', 'user2CharName', 'messagesBody'], searchOptions: { fuzzy: 0.2, prefix: true, combineWith: 'AND' } });
-    const mapped = directConversations.map(c => ({
-      ...c,
-      messagesBody: c.messages.map(m => m.body).join(' ')
-    }));
-    ms.addAll(mapped);
+    const ms = new MiniSearch({ idField: 'key', fields: ['user1Name', 'user2Name', 'user1CharName', 'user2CharName'], searchOptions: { fuzzy: 0.2, prefix: true, combineWith: 'AND' } });
+    ms.addAll(directConversations);
     const results = ms.search(q);
     const idSet = new Set(results.map(r => r.id));
     return directConversations.filter(c => idSet.has(c.key));
   }, [directConversations, debouncedDirectSearch]);
 
-  // --- GLOBAL CONTENT SEARCH INDEX (built once per data change, filtered per keystroke) ---
-  const searchIndex = useMemo(() => {
-    const rows = [];
-    for (const msg of messages) {
-      if (!msg.body) continue;
-      const id1 = Number(msg.sender_id), id2 = Number(msg.recipient_id);
-      if (!id1 || !id2) continue;
-      const key = [id1, id2].sort((a, b) => a - b).join('-');
-      rows.push({
-        mode: 'direct', id: `d-${msg.id}`, body: msg.body, created_at: msg.created_at,
-        participants: `${msg.sender_char_name || msg.sender_name} ↔ ${msg.recipient_char_name || msg.recipient_name}`,
-        jump: { key },
-      });
-    }
-    for (const msg of npcMessages) {
-      if (!msg.body) continue;
-      const npc = npcs.find(n => n.id === msg.npc_id);
-      const charInfo = getCharInfoByUserId(msg.user_id);
-      const userLabel = msg.user_name || (charInfo.name && charInfo.name !== 'None' ? charInfo.name : `User #${msg.user_id}`);
-      rows.push({
-        mode: 'npc', id: `n-${msg.id}`, body: msg.body, created_at: msg.created_at,
-        participants: `${npc?.name || 'NPC #' + msg.npc_id} ↔ ${userLabel}`,
-        jump: { npcId: msg.npc_id, npcName: npc?.name, userId: msg.user_id, userLabel },
-      });
-    }
-    for (const msg of groupMessages) {
-      if (!msg.body) continue;
-      const group = chatGroups.find(g => g.id === msg.group_id);
-      rows.push({
-        mode: 'group', id: `g-${msg.id}`, body: msg.body, created_at: msg.created_at,
-        participants: group?.name || `Group #${msg.group_id}`,
-        jump: { groupId: msg.group_id, groupName: group?.name },
-      });
-    }
-    return rows;
-  }, [messages, npcMessages, groupMessages, npcs, chatGroups, getCharInfoByUserId]);
-
-  const globalSearchResults = useMemo(() => {
-    const q = debouncedGlobalQuery.trim().toLowerCase();
-    if (q.length < 2) return [];
-    return searchIndex
-      .filter(r => r.body.toLowerCase().includes(q))
-      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-      .slice(0, 40);
-  }, [searchIndex, debouncedGlobalQuery]);
+  // --- SEARCH IN ALL MESSAGES (the server looks; 40 newest matches) ---
+  useEffect(() => {
+    const q = debouncedGlobalQuery.trim();
+    if (q.length < 2) return;
+    let active = true;
+    api.get('/admin/chat/search', { params: { q } })
+      .then(({ data }) => {
+        if (!active) return;
+        const results = (data.results || []).map(r => {
+          const base = { mode: r.mode, id: `${r.mode}-${r.id}`, messageId: r.id, body: r.body, created_at: r.created_at };
+          if (r.mode === 'direct') return { ...base, participants: `${r.from_name} ↔ ${r.to_name}`, jump: { key: [r.sender_id, r.recipient_id].sort((a, b) => a - b).join('-') } };
+          if (r.mode === 'npc') {
+            const userLabel = r.user_name || `User #${r.user_id}`;
+            return { ...base, participants: `${r.npc_name || 'NPC #' + r.npc_id} ↔ ${userLabel}`, jump: { npcId: r.npc_id, npcName: r.npc_name, userId: r.user_id, userLabel } };
+          }
+          return { ...base, participants: r.group_name, jump: { groupId: r.group_id, groupName: r.group_name } };
+        });
+        setGlobalSearch({ q, results, error: '' });
+      })
+      .catch(e => { if (active) setGlobalSearch({ q, results: [], error: formatApiError(e, 'Search failed') }); });
+    return () => { active = false; };
+  }, [debouncedGlobalQuery]);
 
   const jumpToResult = (result) => {
     setGlobalQuery('');
+    setFocus({ id: result.messageId });
     if (result.mode === 'direct') {
       setViewMode('direct');
       setSelectedConversationKey(result.jump.key);
@@ -404,24 +356,61 @@ export default function AdminChatLogsTab({ messages, charIndex, npcMessages = []
   };
 
   // --- LOADERS & EFFECTS ---
-  useEffect(() => {
-    if (viewMode !== 'direct' || !selectedConversationKey) { setCurrentMessages([]); return; }
-    const convo = directConversations.find(c => c.key === selectedConversationKey);
-    if (convo) {
-      setCurrentMessages(convo.messages);
-      setCurrentParticipants({
-        threadKey: selectedConversationKey,
-        user1: convo.user1Name, user2: convo.user2Name,
-        user1Id: convo.user1Id, user2Id: convo.user2Id,
-        user1Char: convo.user1CharName, user2Char: convo.user2CharName,
-        user1Clan: convo.user1Clan, user2Clan: convo.user2Clan,
-      });
+  const selectedConversation = directConversations.find(c => c.key === selectedConversationKey);
+  const threadUrl = viewMode === 'direct' ? selectedConversationKey && `/admin/chat/history/${selectedConversationKey.replace('-', '/')}`
+    : viewMode === 'npc' ? selectedNpc && selectedNpcConversation && `/admin/chat/npc/history?npc_id=${selectedNpc.id}&user_id=${selectedNpcConversation.userId}`
+    : selectedGroup && `/admin/chat/groups/${selectedGroup.id}/history`;
+  const threadLoading = !!threadUrl && thread.url !== threadUrl;
+  const threadUrlRef = useRef(null);
+  threadUrlRef.current = threadUrl;
+
+  // One page of the open thread. Null when another thread was opened meanwhile.
+  const loadPage = useCallback(async (url, table, params) => {
+    const { data } = await api.get(url, { params });
+    if (threadUrlRef.current !== url) return null;
+    const page = (data.messages || []).map(m => ({ ...m, from: m.from_side }));
+    // The server looks up 150 messages at a time.
+    for (let i = 0; i < page.length; i += 150) {
+      api.post('/chat/messages/reactions/batch', { table, ids: page.slice(i, i + 150).map(m => m.id) })
+        .then(r => { if (threadUrlRef.current === url) setReactionsByMsgId(prev => ({ ...prev, ...r.data.reactions })); })
+        .catch(() => {});
     }
-  }, [selectedConversationKey, directConversations, viewMode]);
+    return { messages: page, hasMore: data.has_more };
+  }, []);
+
+  useEffect(() => {
+    if (!threadUrl) { setThread({ url: null, messages: [], hasMore: false, error: '' }); return; }
+    let active = true;
+    setReactionsByMsgId({});
+    // A search result opens with everything from that message on; what is older loads on demand.
+    // ponytail: the server caps this at the 2000 newest; a result further back opens at the end of the thread.
+    loadPage(threadUrl, REACTION_TABLE[viewMode], focus ? { from: focus.id } : { limit: PAGE })
+      .then(page => { if (active && page) setThread({ url: threadUrl, ...page, hasMore: page.hasMore ?? true, error: '' }); })
+      .catch(e => { if (active) setThread({ url: threadUrl, messages: [], hasMore: false, error: formatApiError(e, 'Could not load this conversation') }); });
+    return () => { active = false; };
+  }, [threadUrl, viewMode, focus, refreshes, version, loadPage]);
+
+  const loadOlder = async () => {
+    if (loadingOlder || !thread.messages.length) return false;
+    const oldest = thread.messages[0].id;
+    // Only onto the same thread, and only if a refresh has not replaced its messages meanwhile.
+    const update = (change) => setThread(t => (t.url === threadUrl && t.messages[0]?.id === oldest ? { ...t, ...change(t) } : t));
+    setLoadingOlder(true);
+    try {
+      const page = await loadPage(threadUrl, REACTION_TABLE[viewMode], { limit: PAGE, before: oldest });
+      if (!page) return false;
+      update(t => ({ messages: [...page.messages, ...t.messages], hasMore: page.hasMore, error: '' }));
+      return page.messages.length > 0;
+    } catch (e) {
+      update(() => ({ error: formatApiError(e, 'Could not load older messages') }));
+      return false;
+    } finally {
+      setLoadingOlder(false);
+    }
+  };
 
   useEffect(() => {
     if (viewMode !== 'npc' || !selectedNpc) { setConvos([]); return; }
-    setLoading(p => ({ ...p, convos: true }));
     const url = `/admin/chat/npc-conversations/${selectedNpc.id}`;
     api.get(url).then(res => {
       const rows = (res.data.conversations || []).map(r => ({
@@ -430,63 +419,11 @@ export default function AdminChatLogsTab({ messages, charIndex, npcMessages = []
         unreadCount: r.unread_count || 0
       }));
       setConvos(rows.sort((a, b) => new Date(b.lastMessageAt) - new Date(a.lastMessageAt)));
-    }).catch(() => setConvos([]))
-      .finally(() => setLoading(p => ({ ...p, convos: false })));
-  }, [selectedNpc, viewMode, getCharInfoByUserId]);
+    }).catch(() => setConvos([]));
+  }, [selectedNpc, viewMode, getCharInfoByUserId, refreshes, version]);
 
-  useEffect(() => {
-    if (viewMode !== 'npc' || !selectedNpc || !selectedNpcConversation) { setCurrentThread([]); return; }
-    setLoading(p => ({ ...p, thread: true }));
-    const url = `/admin/chat/npc/history?npc_id=${selectedNpc.id}&user_id=${selectedNpcConversation.userId}`;
-    api.get(url).then(res => {
-      const msgs = (res.data.messages || []).map(m => ({
-        id: m.id, body: m.body, created_at: m.created_at, from: m.from_side,
-        attachment_id: m.attachment_id, status: m.status, edited: m.edited, read_at: m.read_at
-      }));
-      setCurrentThread(msgs.sort((a, b) => new Date(a.created_at) - new Date(b.created_at)));
-    }).finally(() => setLoading(p => ({ ...p, thread: false })));
-  }, [selectedNpc, selectedNpcConversation, viewMode]);
-
-  useEffect(() => {
-    if (viewMode !== 'group' || !selectedGroup) { setGroupThread([]); return; }
-    setLoading(p => ({ ...p, groupThread: true }));
-    api.get(`/admin/chat/groups/${selectedGroup.id}/history`).then(res => {
-      setGroupThread((res.data.messages || []));
-    }).finally(() => setLoading(p => ({ ...p, groupThread: false })));
-  }, [selectedGroup, viewMode]);
-
-  // Reactions for whichever thread is currently open — batch-fetched the
-  // same way the player-facing ChatSystem.jsx does, just once per thread
-  // load rather than polled (this is a static log view, not a live chat).
-  useEffect(() => {
-    let table = null;
-    let msgs = [];
-    if (viewMode === 'direct') { table = 'chat_messages'; msgs = currentMessages; }
-    else if (viewMode === 'npc') { table = 'npc_messages'; msgs = currentThread; }
-    else if (viewMode === 'group') { table = 'chat_group_messages'; msgs = groupThread; }
-
-    const ids = msgs.map(m => m.id).filter(id => Number.isFinite(id));
-    if (!table || !ids.length) { setReactionsByMsgId({}); return; }
-
-    let active = true;
-    api.post('/chat/messages/reactions/batch', { table, ids })
-      .then(({ data }) => { if (active) setReactionsByMsgId(data.reactions || {}); })
-      .catch(() => { if (active) setReactionsByMsgId({}); });
-    return () => { active = false; };
-  }, [viewMode, currentMessages, currentThread, groupThread]);
-
-  // Unread player messages per NPC (npc_messages.read_at is only ever set
-  // by an admin opening that conversation — see /api/chat/read's
-  // is_admin_reading_npc branch — so this is literally "what the admin
-  // hasn't read yet", computed from the bulk npcMessages prop with no
-  // extra fetch).
-  const npcUnreadById = useMemo(() => {
-    const counts = {};
-    for (const m of npcMessages) {
-      if (m.from_side === 'user' && !m.read_at) counts[m.npc_id] = (counts[m.npc_id] || 0) + 1;
-    }
-    return counts;
-  }, [npcMessages]);
+  // Player messages no Storyteller has opened yet, per NPC.
+  const npcUnreadById = useMemo(() => Object.fromEntries((overview?.npcUnread || []).map(n => [n.npc_id, Number(n.unread)])), [overview]);
 
   const totalDirectUnread = useMemo(() => directConversations.reduce((sum, c) => sum + (c.unreadCount || 0), 0), [directConversations]);
   const totalNpcUnread = useMemo(() => Object.values(npcUnreadById).reduce((sum, n) => sum + n, 0), [npcUnreadById]);
@@ -524,9 +461,13 @@ export default function AdminChatLogsTab({ messages, charIndex, npcMessages = []
     return chatGroups.filter(g => idSet.has(g.id));
   }, [chatGroups, debouncedGroupSearch]);
 
+  // Picking a thread from a list opens it at its newest message.
+  const pick = (select) => (value) => { setFocus(null); select(value); };
+
   const handleModeChange = (m) => {
     setViewMode(m);
-    setSelectedNpc(null); setSelectedConversationKey(null); setSelectedGroup(null);
+    setFocus(null);
+    setSelectedNpc(null); setSelectedNpcConversation(null); setSelectedConversationKey(null); setSelectedGroup(null);
     setNpcSearch(''); setDirectSearch(''); setGroupSearch('');
     setGlobalQuery('');
   };
@@ -546,7 +487,14 @@ export default function AdminChatLogsTab({ messages, charIndex, npcMessages = []
     else setSelectedGroup(null);
   };
 
-  const isGlobalSearching = debouncedGlobalQuery.trim().length >= 2;
+  const isGlobalSearching = globalQuery.trim().length >= 2;
+  const searchPending = globalSearch.q !== globalQuery.trim();
+
+  const panel = {
+    messages: threadLoading ? [] : thread.messages, loading: threadLoading, error: thread.error,
+    hasMore: thread.hasMore, loadingOlder, onLoadOlder: loadOlder, focusId: focus?.id, reactionsByMsgId,
+    onBack: isMobile ? backFromMessages : null,
+  };
 
   return (
     <div className={styles.chatShell}>
@@ -557,7 +505,7 @@ export default function AdminChatLogsTab({ messages, charIndex, npcMessages = []
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
             <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-color)', flex: 1 }}>Chat Logs</h3>
             <button
-              type="button" onClick={handleRefresh} disabled={refreshing || !onRefresh}
+              type="button" onClick={() => setRefreshes(n => n + 1)} disabled={refreshing}
               title="Refresh all chat log data" className={`${styles.btn} ${styles.btnGhost} ${styles.btnSmall}`}
               style={{ padding: '0.4rem', width: '32px', height: '32px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
             >
@@ -616,12 +564,17 @@ export default function AdminChatLogsTab({ messages, charIndex, npcMessages = []
         </div>
         <div className={styles.sidebarList} style={{ overflowY: 'auto', flex: 1 }}>
           {isGlobalSearching ? (
-            <GlobalSearchResults results={globalSearchResults} query={debouncedGlobalQuery} onSelect={jumpToResult} />
+            searchPending ? <div className={styles.loading}><span className={styles.spinner} /> Searching...</div>
+              : globalSearch.error ? <div role="alert" style={{ padding: '1.5rem', color: 'var(--color-error)' }}>{globalSearch.error}</div>
+              : <GlobalSearchResults results={globalSearch.results} query={globalSearch.q} onSelect={jumpToResult} />
+          ) : !overview && !overviewError ? (
+            <div className={styles.loading}><span className={styles.spinner} /> Loading conversations...</div>
           ) : (
             <>
-              {viewMode === 'direct' && <ConversationList list={filteredDirect} selected={selectedConversationKey} onSelect={setSelectedConversationKey} query={debouncedDirectSearch} />}
-              {viewMode === 'npc' && <NpcList list={filteredNpcs} selected={selectedNpc?.id} onSelect={setSelectedNpc} query={debouncedNpcSearch} unreadById={npcUnreadById} />}
-              {viewMode === 'group' && <GroupList list={filteredGroups} selected={selectedGroup?.id} onSelect={setSelectedGroup} query={debouncedGroupSearch} />}
+              {overviewError && <div role="alert" style={{ padding: '1.5rem', color: 'var(--color-error)' }}>{overviewError}</div>}
+              {viewMode === 'direct' && <ConversationList list={filteredDirect} selected={selectedConversationKey} onSelect={pick(setSelectedConversationKey)} query={debouncedDirectSearch} />}
+              {viewMode === 'npc' && <NpcList list={filteredNpcs} selected={selectedNpc?.id} onSelect={pick(n => { setSelectedNpc(n); setSelectedNpcConversation(null); })} query={debouncedNpcSearch} unreadById={npcUnreadById} />}
+              {viewMode === 'group' && <GroupList list={filteredGroups} selected={selectedGroup?.id} onSelect={pick(setSelectedGroup)} query={debouncedGroupSearch} />}
             </>
           )}
         </div>
@@ -643,7 +596,7 @@ export default function AdminChatLogsTab({ messages, charIndex, npcMessages = []
             />
           </div>
           <div className={styles.sidebarList} style={{ overflowY: 'auto', flex: 1 }}>
-            {selectedNpc && <NpcConvoList list={filteredConvos} selected={selectedNpcConversation?.userId} onSelect={setSelectedNpcConversation} query={debouncedNpcConvoSearch} />}
+            {selectedNpc && <NpcConvoList list={filteredConvos} selected={selectedNpcConversation?.userId} onSelect={pick(setSelectedNpcConversation)} query={debouncedNpcConvoSearch} />}
           </div>
         </aside>
       )}
@@ -651,28 +604,35 @@ export default function AdminChatLogsTab({ messages, charIndex, npcMessages = []
       {/* MAIN: MESSAGES */}
       <main className={showMainPane ? '' : styles.rPaneHidden} style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0, background: 'var(--glass-inset)' }}>
         {viewMode === 'direct' && selectedConversationKey && (
-          <MessagePanel messages={currentMessages} participants={currentParticipants} reactionsByMsgId={reactionsByMsgId} mode="direct" onBack={isMobile ? backFromMessages : null} />
+          <MessagePanel
+            key={threadUrl}
+            {...panel}
+            participants={{
+              user1: selectedConversation?.user1Name, user2: selectedConversation?.user2Name,
+              user1Id: selectedConversation?.user1Id, user2Id: selectedConversation?.user2Id,
+              user1Char: selectedConversation?.user1CharName, user2Char: selectedConversation?.user2CharName,
+              user1Clan: selectedConversation?.user1Clan, user2Clan: selectedConversation?.user2Clan,
+            }}
+            mode="direct"
+          />
         )}
         {viewMode === 'npc' && selectedNpcConversation && (
           <MessagePanel
-            messages={currentThread}
+            key={threadUrl}
+            {...panel}
             participants={{
-              threadKey: selectedNpcConversation.userId,
               npc: selectedNpc?.name, npcClan: selectedNpc?.clan, npcId: selectedNpc?.id,
               user: selectedNpcConversation.charName || 'Unknown Character', userClan: selectedNpcConversation.charClan, userId: selectedNpcConversation.userId
             }}
-            reactionsByMsgId={reactionsByMsgId}
-            mode="npc" loading={loading.thread}
-            onBack={isMobile ? backFromMessages : null}
+            mode="npc"
           />
         )}
         {viewMode === 'group' && selectedGroup && (
           <MessagePanel
-            messages={groupThread}
-            participants={{ threadKey: selectedGroup.id, groupName: selectedGroup.name, groupIcon: selectedGroup.icon }}
-            reactionsByMsgId={reactionsByMsgId}
-            mode="group" loading={loading.groupThread}
-            onBack={isMobile ? backFromMessages : null}
+            key={threadUrl}
+            {...panel}
+            participants={{ groupName: selectedGroup.name, groupIcon: selectedGroup.icon }}
+            mode="group"
           />
         )}
 
@@ -837,26 +797,38 @@ const GlobalSearchResults = ({ results, query, onSelect }) => {
 };
 
 /* ==================== MESSAGE PANEL ==================== */
-function MessagePanel({ messages, participants, reactionsByMsgId, loading, mode, onBack }) {
-  const messagesEndRef = useRef(null);
+function MessagePanel({ messages, participants, reactionsByMsgId, loading, error, hasMore, loadingOlder, onLoadOlder, focusId, mode, onBack }) {
   const scrollContainerRef = useRef(null);
+  // Distance from the bottom to keep while older messages are added on top.
+  const keepFromBottomRef = useRef(null);
 
-  // Only snap to bottom when the thread context switches. Deliberately NOT
-  // messagesEndRef.scrollIntoView() — that scrolls every scrollable
-  // ancestor it finds on the way up, including the page itself (the "jumps
-  // to the bottom of the whole admin page" bug). Setting scrollTop directly
-  // on this panel's own scroll container touches only this box.
+  // Lands on the search result, or at the newest message. Deliberately NOT
+  // scrollIntoView(): that scrolls every scrollable ancestor it finds on the
+  // way up, including the page itself (the "jumps to the bottom of the whole
+  // admin page" bug). Setting scrollTop on this panel's own scroll container
+  // touches only this box.
   useLayoutEffect(() => {
     const el = scrollContainerRef.current;
-    if (el && !loading) {
-      el.scrollTop = el.scrollHeight;
-      requestAnimationFrame(() => {
-        if (scrollContainerRef.current) {
-          scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
-        }
-      });
+    if (!el || loading) return undefined;
+    if (keepFromBottomRef.current !== null) {
+      el.scrollTop = el.scrollHeight - keepFromBottomRef.current;
+      keepFromBottomRef.current = null;
+      return undefined;
     }
-  }, [participants.threadKey, loading, messages]);
+    const land = () => {
+      const target = focusId && el.querySelector(`[data-message="${focusId}"]`);
+      el.scrollTop = target ? el.scrollTop + target.getBoundingClientRect().top - el.getBoundingClientRect().top - 24 : el.scrollHeight;
+    };
+    land();
+    const frame = requestAnimationFrame(land);
+    return () => cancelAnimationFrame(frame);
+  }, [loading, messages, focusId]);
+
+  const loadOlder = async () => {
+    const el = scrollContainerRef.current;
+    keepFromBottomRef.current = el.scrollHeight - el.scrollTop;
+    if (!await onLoadOlder()) keepFromBottomRef.current = null;
+  };
 
   const getHeaderTitle = () => {
     if (mode === 'direct') {
@@ -901,6 +873,12 @@ function MessagePanel({ messages, participants, reactionsByMsgId, loading, mode,
 
       <div ref={scrollContainerRef} style={{ flex: 1, overflowY: 'auto', padding: 'clamp(0.75rem, 3vw, 2rem)', display: 'flex', flexDirection: 'column', gap: '2px' }}>
         {loading && <div className={styles.loading}><span className={styles.spinner} /> Extracting transmission stream...</div>}
+        {error && <div role="alert" style={{ color: 'var(--color-error)', padding: '0.5rem 0' }}>{error}</div>}
+        {!loading && hasMore && (
+          <button type="button" className={`${styles.btn} ${styles.btnGhost} ${styles.btnSmall}`} style={{ alignSelf: 'center', flexShrink: 0, marginBottom: '0.75rem' }} onClick={loadOlder} disabled={loadingOlder}>
+            {loadingOlder ? 'Loading...' : 'Load older messages'}
+          </button>
+        )}
 
         {!loading && messages.map((msg, i) => {
           let isSent = false; let name = 'Unknown'; let clan = null; let avatarProps = {};
@@ -926,11 +904,11 @@ function MessagePanel({ messages, participants, reactionsByMsgId, loading, mode,
           const reactions = reactionsByMsgId?.[msg.id];
 
           return (
-            <div key={msg.id ?? i} className={`${styles.messageRow} ${isSent ? styles.sentRow : styles.receivedRow}`}>
+            <div key={msg.id ?? i} data-message={msg.id} className={`${styles.messageRow} ${isSent ? styles.sentRow : styles.receivedRow}`}>
               <div className={styles.avatarCircle}>
                 <Avatar {...avatarProps} size={32} style={{ borderRadius: '50%' }} fallback={symlogo(clan) || '/img/ATT-logo(1).webp'} />
               </div>
-              <div className={styles.messageBubble}>
+              <div className={styles.messageBubble} style={msg.id === focusId ? { outline: '2px solid var(--accent-purple)' } : undefined}>
                 {showSender && <div className={styles.senderName} style={{ color: '#fff' }}>{name}</div>}
                 {msg.attachment_id && <MediaAttachment attachmentId={msg.attachment_id} />}
                 {msg.body && <div style={{ color: isSent ? 'var(--text-color)' : 'var(--text-primary)', wordBreak: 'break-word', whiteSpace: 'pre-wrap', lineHeight: 1.6 }}>{msg.body}</div>}
@@ -945,8 +923,6 @@ function MessagePanel({ messages, participants, reactionsByMsgId, loading, mode,
             </div>
           );
         })}
-
-        <div ref={messagesEndRef} />
       </div>
     </>
   );

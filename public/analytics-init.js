@@ -60,20 +60,24 @@ window.__loadClarity = function () {
 // never initializes so 'vite:preloadError' cannot fire.
 // Catching resource load failures on window during capture phase allows the
 // browser to auto-reload once, fetching the latest index.html and self-healing.
+// Stylesheets are left alone (the page works without one), and it never reloads twice within
+// 5 minutes, or at all when it cannot remember that it did: a file that keeps failing on a weak
+// signal used to reload the login page forever (29 Dec 2026). Same key and wait as
+// src/utils/lazyWithRetry.js. Changed this file? Bump its ?v= in index.html (the host caches it).
 window.addEventListener('error', function (e) {
   var target = e.target;
   if (!target || target === window) return;
 
   var tag = target.tagName;
-  if (tag === 'SCRIPT' || tag === 'LINK') {
+  if (tag === 'SCRIPT' || (tag === 'LINK' && target.rel !== 'stylesheet')) {
     var url = target.src || target.href || '';
     if (url && (url.indexOf('/assets/') !== -1 || url.indexOf('index-') !== -1 || url.indexOf('vendor-') !== -1)) {
       var key = 'chunk-load-reload-at';
       var now = Date.now();
       var last = 0;
       try { last = Number(sessionStorage.getItem(key)) || 0; } catch (_) {}
-      if (now - last > 10000) {
-        try { sessionStorage.setItem(key, String(now)); } catch (_) {}
+      if (now - last > 300000) {
+        try { sessionStorage.setItem(key, String(now)); } catch (_) { return; }
         window.location.reload();
       }
     }

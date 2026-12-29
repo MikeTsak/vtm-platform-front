@@ -1,5 +1,5 @@
 /* src/styles/Boons.module.css */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap');
+@import './fonts/Boons.css';
 
 .page {
   background-color: var(--bg-color);

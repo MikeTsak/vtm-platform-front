@@ -63,20 +63,9 @@
     }
   </script>
 
-  <link rel="dns-prefetch" href="https://fonts.googleapis.com" />
-  <link rel="dns-prefetch" href="https://fonts.gstatic.com" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;900&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Noto+Serif:ital,wght@0,400;0,600;1,400&family=Noto+Serif+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Pinyon+Script&family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&display=swap"
-    rel="stylesheet"
-    crossorigin="anonymous"
-  />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL,wght@0..1,400&display=swap"
-    rel="stylesheet"
-    crossorigin="anonymous"
-  />
+  <!-- Fonts and icons, all on our own site. They must stay above the app's own styles. -->
+  <link rel="stylesheet" href="/src/styles/fonts/base.css" />
+  <link rel="stylesheet" href="/src/styles/fonts/icons.css" />
   <!-- Consent Mode bootstrap + GA4. Kept in an external, same-origin file
        (not inline) so index.html can ship a strict CSP with no
        'unsafe-inline' in script-src, see public/analytics-init.js and
@@ -94,7 +83,7 @@
        default-denied mode, so (unlike GA) those two are not loaded here
        at all; see src/utils/consentGatedScripts.js, which CookieConsent.jsx
        only calls once consent is actually granted. -->
-  <script src="/analytics-init.js"></script>
+  <script src="/analytics-init.js?v=2"></script>
   <!-- Google tag (gtag.js) -->
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-Z7VCE9MCPT"></script>
   <!-- Google AdSense site-verification meta only, the adsbygoogle.js script

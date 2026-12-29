@@ -16,7 +16,8 @@
 // unrelated deploy later in the same session.
 import React from 'react';
 
-const RELOAD_COOLDOWN_MS = 10_000;
+// Longer than any page load: at 10 s, a chunk that kept failing on a slow phone reloaded forever.
+const RELOAD_COOLDOWN_MS = 5 * 60_000; // same as public/analytics-init.js
 const STORAGE_KEY = 'chunk-load-reload-at';
 
 /**
@@ -32,7 +33,7 @@ export function shouldReloadForChunkFailure(storage, now = Date.now()) {
   try {
     lastReload = Number(storage.getItem(STORAGE_KEY)) || 0;
   } catch {
-    // Storage unavailable (private mode, etc.): treat as "no recent reload".
+    // Storage unavailable (private mode, etc.): the write below fails too, so no reload.
   }
 
   if (now - lastReload <= RELOAD_COOLDOWN_MS) return false;
@@ -40,7 +41,7 @@ export function shouldReloadForChunkFailure(storage, now = Date.now()) {
   try {
     storage.setItem(STORAGE_KEY, String(now));
   } catch {
-    /* non-fatal */
+    return false; // cannot remember the reload: doing it anyway could loop forever
   }
   return true;
 }

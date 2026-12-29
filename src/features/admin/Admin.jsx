@@ -747,10 +747,10 @@ export default function Admin() {
   const [downtimes, setDowntimes] = useState([]);
   const [npcs, setNPCs] = useState([]);
   const [allNpcMessages, setAllNpcMessages] = useState([]);
-  const [allMessages, setAllMessages] = useState([]); // Used by chat + stats
+  const [allMessages, setAllMessages] = useState([]);
 
-  const [allGroupMessages, setAllGroupMessages] = useState([]);
-  const [chatGroups, setChatGroups] = useState([]);
+  const [chatVersion, setChatVersion] = useState(0); // up = Chat Logs loads again
+  const [messagesReady, setMessagesReady] = useState(false); // see loadMessages
 
   const [xpLogs, setXpLogs] = useState([]);
   const [premonitions, setPremonitions] = useState([]);
@@ -792,7 +792,7 @@ export default function Admin() {
     setLoadProgress(0);
     
     let completed = 0;
-    const total = 12;
+    const total = 8;
     const inc = () => {
       completed++;
       setLoadProgress(Math.round((completed / total) * 100));
@@ -800,16 +800,12 @@ export default function Admin() {
 
     const tasks = [
       api.get('/admin/xp-logs?limit=all').then(res => setXpLogs(res.data.logs || res.data || [])).catch(e => console.error('Failed XP', e)).finally(inc),
-      api.get('/admin/chat/groups/messages/all').then(res => setAllGroupMessages(res.data.messages || [])).catch(e => console.error('Failed group msgs', e)).finally(inc),
-      api.get('/admin/chat/groups').then(res => setChatGroups(res.data.groups || [])).catch(e => console.error('Failed groups', e)).finally(inc),
       api.get('/admin/premonitions').then(res => setPremonitions(res.data.premonitions || [])).catch(e => console.error('Failed prems', e)).finally(inc),
       api.get('/admin/dice/rolls?limit=all').then(res => setDiceRolls(res.data.rolls || [])).catch(e => console.error('Failed dice', e)).finally(inc),
       api.get('/admin/characters').then(res => setCharacters(res.data.characters || [])).catch(e => console.error('Failed chars', e)).finally(inc),
       api.get('/admin/downtimes').then(res => setDowntimes(res.data.downtimes || [])).catch(e => console.error('Failed downtimes', e)).finally(inc),
       api.get('/admin/npcs').then(res => setNPCs(res.data.npcs || [])).catch(e => console.error('Failed NPCs', e)).finally(inc),
       api.get('/admin/retainers').then(res => setRetainers(res.data.retainers || [])).catch(e => console.error('Failed retainers', e)).finally(inc),
-      api.get('/admin/chat/all').then(res => setAllMessages(res.data.messages || [])).catch(e => console.error('Failed chat all', e)).finally(inc),
-      api.get('/admin/chat/npc/all').then(res => setAllNpcMessages(res.data.messages || [])).catch(e => console.error('Failed NPC chat', e)).finally(inc),
       api.get('/admin/users').then(res => {
         setUsers(res.data.users || []);
         const idx = {}; 
@@ -836,6 +832,29 @@ export default function Admin() {
     }
   }, []);
   useEffect(() => { load(); }, [load]);
+
+  // The whole chat history (20k+ rows, a ~1 s freeze for everyone on the server):
+  // fetched only once Prestation's Conversations view opens, never with the rest of the panel.
+  // Chat Logs loads its own data, one thread at a time.
+  const messagesRequest = useRef(null);
+  const loadMessages = useCallback(() => {
+    if (messagesRequest.current) return messagesRequest.current;
+    messagesRequest.current = Promise.allSettled([
+      api.get('/admin/chat/all').then(res => setAllMessages(res.data.messages || [])),
+      api.get('/admin/chat/npc/all').then(res => setAllNpcMessages(res.data.messages || [])),
+    ]).then(results => {
+      messagesRequest.current = null;
+      setMessagesReady(true);
+      const failed = results.find(r => r.status === 'rejected');
+      if (failed) setErr(formatApiError(failed.reason, 'Failed to load some messages'));
+    });
+    return messagesRequest.current;
+  }, []);
+  const reload = useCallback(() => {
+    load();
+    setChatVersion(v => v + 1);
+    if (messagesReady && tab === 'prestation') loadMessages();
+  }, [load, loadMessages, messagesReady, tab]);
 
   // ========= API FUNCTIONS (passed as props) =========
 
@@ -935,7 +954,6 @@ async function grantXP(character_id, delta) {
         downtimes={downtimes}
         diceRolls={diceRolls}
         xpLogs={xpLogs}
-        allMessages={allMessages}
         premonitions={premonitions}
         unreadPremonitionsCount={unreadPremonitionsCount}
         setTab={setTab}
@@ -968,6 +986,8 @@ async function grantXP(character_id, delta) {
       <AdminPrestationTab
         directMessages={allMessages}
         npcMessages={allNpcMessages}
+        messagesReady={messagesReady}
+        loadMessages={loadMessages}
         npcs={npcs}
         users={users}
         characters={characters}
@@ -987,17 +1007,7 @@ async function grantXP(character_id, delta) {
     activity: () => <ActivityHeatmap users={users} />,
     stats:    () => <StatsTab />,
     snow:     () => <AdminSnowTab />,
-    chat:     () => (
-      <AdminChatLogsTab
-        messages={allMessages}
-        charIndex={charIndex}
-        npcMessages={allNpcMessages}
-        groupMessages={allGroupMessages}
-        chatGroups={chatGroups}
-        npcs={npcs}
-        onRefresh={load}
-      />
-    ),
+    chat:     () => <AdminChatLogsTab charIndex={charIndex} npcs={npcs} version={chatVersion} />,
     dice:     () => <AdminDiceLogsTab />,
     bloodweb: () => <AdminBloodWebTab />,    // System
     master:     () => <AdminMasterTab characters={characters} users={users} />,
@@ -1029,7 +1039,7 @@ async function grantXP(character_id, delta) {
         <TopBar
           tab={tab}
           loading={loading}
-          onReload={load}
+          onReload={reload}
           isMobile={isMobile}
           onOpenSearch={() => openSheet(null, true)}
           onNotify={notify}

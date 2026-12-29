@@ -39,18 +39,16 @@ async function registerServiceWorker() {
   }
 }
 
-(async () => {
-  await registerServiceWorker();
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(
+  <React.StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <App />
+      <Toaster richColors position="top-right" />
+    </QueryClientProvider>
+  </React.StrictMode>
+);
 
-  const root = ReactDOM.createRoot(document.getElementById('root'));
-  root.render(
-    <React.StrictMode>
-      <QueryClientProvider client={queryClient}>
-        <App />
-        <Toaster richColors position="top-right" />
-      </QueryClientProvider>
-    </React.StrictMode>
-  );
-
-  reportWebVitals();
-})();
+// Never await this before rendering: a register() that hangs leaves a blank page.
+registerServiceWorker();
+reportWebVitals();

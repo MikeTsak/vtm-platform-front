@@ -1,5 +1,5 @@
 /* src/styles/NotFound.module.css */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Fira+Code:wght@400;800&family=Inter:wght@400;500;600&display=swap');
+@import './fonts/404.css';
 
 .container {
   position: relative;

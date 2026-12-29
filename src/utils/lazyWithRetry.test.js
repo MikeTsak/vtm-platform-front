@@ -1,6 +1,6 @@
 // Run: ../back/node_modules/.bin/vitest run --root . src/utils/lazyWithRetry.test.js  (front has no test runner of its own)
 import { describe, it, expect, vi } from 'vitest';
-import { onPreloadError } from './lazyWithRetry';
+import { onPreloadError, shouldReloadForChunkFailure } from './lazyWithRetry';
 
 const memoryStorage = () => {
   const m = new Map();
@@ -52,5 +52,20 @@ describe('vite:preloadError', () => {
     target.dispatchEvent(ev);
     expect(ev.defaultPrevented).toBe(true);
     expect(reload).not.toHaveBeenCalled();
+  });
+});
+
+describe('shouldReloadForChunkFailure', () => {
+  it('does not reload again when a slow page fails half a minute later, but does for a later deploy', () => {
+    const storage = memoryStorage();
+    const t = 1_000_000_000;
+    expect(shouldReloadForChunkFailure(storage, t)).toBe(true);
+    expect(shouldReloadForChunkFailure(storage, t + 30_000)).toBe(false);
+    expect(shouldReloadForChunkFailure(storage, t + 6 * 60_000)).toBe(true);
+  });
+
+  it('never reloads when the reload cannot be remembered (storage blocked)', () => {
+    const blocked = () => { throw new Error('SecurityError'); };
+    expect(shouldReloadForChunkFailure({ getItem: blocked, setItem: blocked })).toBe(false);
   });
 });

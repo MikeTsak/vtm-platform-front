@@ -1,5 +1,5 @@
 /* src/styles/Premonitions.module.css */
-@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Inter:wght@400;500;600&family=Special+Elite&display=swap');
+@import './fonts/Premonitions.css';
 
 /* --- The Constants of this Reality --- */
 :root {
