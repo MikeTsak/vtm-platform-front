@@ -131,7 +131,7 @@ export default function Login() {
       </Helmet>
       <div className={styles.vignette} aria-hidden="true" />
       <header className={styles['login-header']} aria-label="App header">
-        <img src="/img/ATT-logo-256.webp" alt="ATT LARP Logo" className={styles['login-logo']} draggable="false" />
+        <img src="/img/ATT-logo-256-v2.webp" alt="ATT LARP Logo" className={styles['login-logo']} draggable="false" />
         <h1 className={styles.brand}>Erebus Portal</h1>
       </header>
 
