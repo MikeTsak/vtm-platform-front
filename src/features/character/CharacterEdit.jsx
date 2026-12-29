@@ -24,7 +24,7 @@ import MiniSearch from 'minisearch';
 import Inventory from '../inventory/Inventory';
 import SwapConfirmModal from './SwapConfirmModal';
 import DotRow from './DotRow';
-import { parseDotSpec } from './MeritsFlawsPicker';
+import { allowedDots, bulletCount } from '../../utils/dotSpec';
 import { calculateRitualCost } from '../../utils/xpCosts';
 import { maxHealth as deriveMaxHealth } from '../../utils/derivedStats';
 import { normalizeTouchstoneArray } from './sheetShape';
@@ -76,20 +76,6 @@ function sumStepCost(oldV, newV, stepFn) {
   if (newV > oldV) { for (let l = oldV + 1; l <= newV; l++) t += stepFn(l); }
   else if (newV < oldV) { for (let l = oldV; l > newV; l--) t -= stepFn(l); }
   return t;
-}
-
-function bulletCount(s) { return String(s || '').split('').filter(ch => ch === '•').length; }
-
-// Ratings a catalog merit/flaw permits. parseDotSpec narrows open-ended
-// specs ("• +") to their minimum for character creation; the editor accepts
-// any rating from that minimum up.
-function allowedDots(spec) {
-  const s = String(spec || '').trim();
-  if (/\+\s*$/.test(s)) {
-    const min = Math.max(1, bulletCount(s));
-    return Array.from({ length: 6 - min }, (_, i) => min + i);
-  }
-  return parseDotSpec(s);
 }
 
 function normalizeDotsInput(v) {

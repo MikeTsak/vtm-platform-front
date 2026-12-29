@@ -10,6 +10,7 @@ import TrackerBlock from './TrackerBlock';
 import { allSelectableAdvantages } from '../../data/merits_flaws_retainers';
 import { generateGreekName } from '../../utils/nameGenerator';
 import { motion, AnimatePresence } from 'framer-motion';
+import { unfilledRetainerDots } from '../../utils/retainerDots';
 
 const CLAN_DISCIPLINES = {
   Brujah: ['Celerity', 'Potence', 'Presence'],
@@ -120,12 +121,6 @@ const sheetOf = (c) => {
   if (typeof c.sheet !== 'string') return c.sheet;
   try { return JSON.parse(c.sheet) || {}; } catch { return {}; }
 };
-// Retainers dots on the character's own sheet: already paid for, so they cover
-// that many tiers of personal retainers (server: retainerCost in back/routes/characters.js).
-const retainerDots = (sheet) => [sheet?.advantages?.merits, sheet?.backgrounds].filter(Array.isArray).flat()
-  .filter(e => e && (e.id === 'backgrounds_retainers__retainers' || String(e.name || '').trim().toLowerCase() === 'retainers'))
-  .reduce((sum, e) => sum + (Number(e.dots) || 0), 0);
-
 const bloodGifts = (vampSheet) => {
   const rated = Object.entries(vampSheet?.disciplines || {}).filter(([d, v]) => d !== 'Thin-blood Alchemy' && Number(v) > 0);
   const top = Math.max(0, ...rated.map(([, v]) => Number(v)));
@@ -829,7 +824,7 @@ const WizardModal = ({ isOpen, tier, cost, domitorXp, clanDisciplines, ownedPowe
               {isMigration && (
                 <div className={styles.successBannerStitch} style={{ marginBottom: '24px' }}>
                   <span className="material-symbols-outlined">check_circle</span>
-                  {freeMessage || `This is a free migration to finalize your old Tier ${tier} retainer's sheet.`}
+                  {freeMessage}
                 </div>
               )}
 
@@ -1175,7 +1170,7 @@ const WizardModal = ({ isOpen, tier, cost, domitorXp, clanDisciplines, ownedPowe
               disabled={validationErrors.length > 0 || (!isAdminBypass && !canAfford) || saving}
               className={styles.btnNextStitch}
             >
-              {saving ? "Processing..." : (isMigration ? (confirmLabel || "Complete Migration") : (cost > 0 ? `Confirm & Pay ${cost} XP` : 'Build Retainer (Free)'))}
+              {saving ? "Processing..." : (isMigration ? confirmLabel : (cost > 0 ? `Confirm & Pay ${cost} XP` : 'Build Retainer (Free)'))}
               <span className="material-symbols-outlined">military_tech</span>
             </button>
           )}
@@ -1279,8 +1274,17 @@ export default function RetainersView() {
   // A ghoul of mine takes my highest-rated Discipline (Storytellers are free). A
   // sheet keeps showing what it already holds, so older gifts stay visible.
   const myGifts = useMemo(() => (isAdminBypass ? null : bloodGifts(sheetOf(character))), [character, isAdminBypass]);
-  const freeDots = Math.max(0, retainerDots(sheetOf(character)) - retainers.reduce((sum, r) => sum + Number(r.tier || 0), 0));
+  // Dots on the sheet are already paid for; tiers past them cost XP and add the
+  // dots they need (server: back/services/retainerDots.js).
+  const freeDots = Math.max(0, unfilledRetainerDots(sheetOf(character), retainers));
+  // The retainer routes answer with the owner as it is now (XP and dots).
+  const takeOwner = ({ owner, ...retainer }) => {
+    if (owner) setCharacter(prev => ({ ...prev, xp: owner.xp, sheet: owner.sheet }));
+    return retainer;
+  };
   const tierCost = (addedTiers) => Math.max(0, addedTiers - freeDots) * 3;
+  const wizardUpgradeCost = isAdminBypass || !wizardConfig.isUpgrade ? 0
+    : tierCost(wizardConfig.tier - (retainers.find(r => r.id === wizardConfig.migrationId)?.tier || 0));
   const giftDisciplines = (held) => [...new Set([
     ...Object.keys(myGifts || {}),
     ...Object.entries(held || {}).filter(([, v]) => v).map(([d]) => d),
@@ -1384,24 +1388,25 @@ export default function RetainersView() {
     setWizardConfig({ isOpen: true, tier, isMigration, isUpgrade, migrationId });
   };
 
-  const handleWizardConfirm = async (name, newSheet, pendingAvatar) => {
+  const handleWizardConfirm = async (name, { starter: _starter, ...newSheet }, pendingAvatar) => {
     const tier = wizardConfig.tier;
     const cost = tierCost(tier);
 
-    const oldTier = retainers.find(r => r.id === wizardConfig.migrationId)?.tier || 0;
     const question = wizardConfig.coterie
       ? (wizardConfig.coterie.retainer
         ? `Save ${name} as a Tier ${tier} coterie retainer? Free: it uses the coterie's Retainers dots.`
         : `Bind ${name} to the coterie as a Tier ${tier} retainer? Free: it uses ${tier} of the coterie's Retainers dots.`)
       : wizardConfig.isUpgrade && !isAdminBypass
-        ? `Upgrade ${name} to Tier ${tier} for ${tierCost(tier - oldTier)} XP from your character?`
+        ? (wizardUpgradeCost > 0
+          ? `Upgrade ${name} to Tier ${tier} for ${wizardUpgradeCost} XP from your character? The Retainers dots they need are added to your sheet. XP is not refunded.`
+          : `Upgrade ${name} to Tier ${tier}? Free: it uses your Retainers dots.`)
         : wizardConfig.isMigration
           ? `Save ${name}'s Tier ${tier} sheet?`
           : isAdminBypass
             ? `Create ${name} as a Tier ${tier} retainer?`
             : cost === 0
               ? `Build ${name} as a Tier ${tier} retainer? Free: it uses ${tier} of your Retainers dots.`
-              : `Recruit ${name} as a Tier ${tier} retainer for ${cost} XP from your character? XP is not refunded.`;
+              : `Recruit ${name} as a Tier ${tier} retainer for ${cost} XP from your character? The Retainers dots they need are added to your sheet. XP is not refunded.`;
     if (!window.confirm(question)) return;
 
     try {
@@ -1422,7 +1427,6 @@ export default function RetainersView() {
         setSelectedRetainerId(data.id);
       } else if (wizardConfig.isMigration || wizardConfig.isUpgrade) {
         const oldRetainer = retainers.find(r => r.id === wizardConfig.migrationId);
-        const tierDiff = tier - (oldRetainer?.tier || 0);
 
         const endpoint = isAdminBypass
           ? `/retainers/${wizardConfig.migrationId}`
@@ -1434,11 +1438,7 @@ export default function RetainersView() {
           sheet: newSheet,
           xp: oldRetainer?.xp || 0
         });
-        const updatedRetainer = res.data;
-        // The upgrade route charges the XP itself.
-        if (wizardConfig.isUpgrade && !isAdminBypass && tierDiff > 0) {
-          setCharacter(prev => ({ ...prev, xp: prev.xp - tierCost(tierDiff) }));
-        }
+        const updatedRetainer = takeOwner(res.data);
         setRetainers(retainers.map(r => r.id === updatedRetainer.id ? updatedRetainer : r));
         setSelectedRetainerId(updatedRetainer.id);
 
@@ -1456,12 +1456,9 @@ export default function RetainersView() {
           xp: 0
         });
 
-        const newRetainer = res.data;
+        const newRetainer = takeOwner(res.data);
         setRetainers([...retainers, newRetainer]);
         setSelectedRetainerId(newRetainer.id);
-        if (!isAdminBypass) {
-          setCharacter(prev => ({ ...prev, xp: prev.xp - cost }));
-        }
 
         if (pendingAvatar) {
           const formData = new FormData();
@@ -1480,7 +1477,7 @@ export default function RetainersView() {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("Delete this retainer permanently?")) return;
+    if (!window.confirm("Delete this retainer permanently? Their Retainers dots stay on the character's sheet, free for someone new. If the dots are lost too, lower Retainers in the character editor.")) return;
     try {
       setSaving(true);
       await api.delete(`/retainers/${id}`);
@@ -1506,22 +1503,9 @@ export default function RetainersView() {
 
   const handleRename = async () => {
     if (!selectedRetainer) return;
-    const newName = prompt("Enter a new name for your retainer:", selectedRetainer.name);
+    const newName = prompt("Enter a new name for your retainer:", selectedRetainer.name)?.trim();
     if (!newName || newName === selectedRetainer.name) return;
-    try {
-      setSaving(true);
-      await api.put(`/retainers/${selectedRetainer.id}/upgrade`, {
-        name: newName,
-        tier: selectedRetainer.tier,
-        sheet: selectedRetainer.sheet,
-        xp: selectedRetainer.xp
-      });
-      setRetainers(retainers.map(r => r.id === selectedRetainer.id ? { ...r, name: newName } : r));
-    } catch (e) {
-      alert(formatApiError(e, "Failed to update name"));
-    } finally {
-      setSaving(false);
-    }
+    await saveSelectedSheet(selectedRetainer.sheet, "Failed to update name", newName);
   };
 
   const handleSaveSheet = async () => {
@@ -1533,19 +1517,17 @@ export default function RetainersView() {
       setSaving(true);
 
       const targetTier = draftSheet.targetTier || selectedRetainer.tier;
-      const tierDiff = targetTier - selectedRetainer.tier;
 
       const sheetToSave = { ...draftSheet };
       delete sheetToSave.targetTier;
 
-      await api.put(`/retainers/${selectedRetainer.id}/upgrade`, {
+      const { data } = await api.put(isAdminBypass ? `/retainers/${selectedRetainer.id}` : `/retainers/${selectedRetainer.id}/upgrade`, {
         name: selectedRetainer.name,
         tier: targetTier,
         sheet: sheetToSave,
         xp: selectedRetainer.xp
       });
-      // The upgrade route charges the XP itself (3 per tier).
-      if (tierDiff > 0) setCharacter(prev => ({ ...prev, xp: prev.xp - tierCost(tierDiff) }));
+      takeOwner(data);
       setRetainers(retainers.map(r => r.id === selectedRetainer.id ? { ...r, tier: targetTier, sheet: sheetToSave } : r));
       setIsEditing(false);
       setDraftSheet(null);
@@ -1562,15 +1544,15 @@ export default function RetainersView() {
   useEffect(() => { setDatesDraft(null); }, [selectedRetainerId]);
   // Saves the selected retainer's sheet as it is (same tier, so no XP); the
   // server keeps its trackers and checks dates and the blood rule.
-  const saveSelectedSheet = async (sheet, failMessage) => {
+  const saveSelectedSheet = async (sheet, failMessage, name = selectedRetainer.name) => {
     const r = selectedRetainer;
     try {
       setSaving(true);
       if (selectedCoterie) {
         await api.put(`/coteries/${selectedCoterie.id}/retainers/${r.id}`,
-          { name: r.name, tier: r.tier, sheet: withoutBlood(sheet), domitor_character_id: r.domitor_character_id });
+          { name, tier: r.tier, sheet: withoutBlood(sheet), domitor_character_id: r.domitor_character_id });
       } else {
-        await api.put(isAdminBypass ? `/retainers/${r.id}` : `/retainers/${r.id}/upgrade`, { name: r.name, tier: r.tier, sheet, xp: r.xp });
+        await api.put(isAdminBypass ? `/retainers/${r.id}` : `/retainers/${r.id}/upgrade`, { name, tier: r.tier, sheet, xp: r.xp });
       }
       await fetchRetainers();
       return true;
@@ -1706,7 +1688,7 @@ export default function RetainersView() {
       <WizardModal
         isOpen={wizardConfig.isOpen}
         tier={wizardConfig.tier}
-        cost={tierCost(wizardConfig.tier)}
+        cost={wizardConfig.isUpgrade ? wizardUpgradeCost : tierCost(wizardConfig.tier)}
         domitorXp={character.xp || 0}
         clanDisciplines={wizardDisciplines}
         ownedPowers={myGifts}
@@ -1714,8 +1696,14 @@ export default function RetainersView() {
         isAdminBypass={isAdminBypass}
         initialName={wizardConfig.coterie ? (wizardConfig.coterie.retainer?.name || '') : (wizardConfig.isMigration ? selectedRetainer?.name : '')}
         initialSheet={wizardConfig.coterie ? (withoutBlood(wizardConfig.coterie.retainer?.sheet) || null) : (wizardConfig.isMigration ? selectedRetainer?.sheet : null)}
-        freeMessage={wizardCoterie && `Uses ${wizardConfig.tier} of ${wizardCoterie.name}'s Retainers dots. They are already paid for, so this costs no XP.`}
-        confirmLabel={wizardCoterie && (wizardConfig.coterie.retainer ? 'Save Coterie Retainer' : 'Bind to Coterie')}
+        freeMessage={wizardCoterie
+          ? `Uses ${wizardConfig.tier} of ${wizardCoterie.name}'s Retainers dots. They are already paid for, so this costs no XP.`
+          : wizardConfig.isUpgrade
+            ? `Tier ${wizardConfig.tier}: ${wizardUpgradeCost > 0 ? `costs ${wizardUpgradeCost} XP` : 'free, from your Retainers dots'}. Raise their traits to match.`
+            : 'Free: your Retainers dots already cover them. Change the starter sheet any way you like.'}
+        confirmLabel={wizardCoterie
+          ? (wizardConfig.coterie.retainer ? 'Save Coterie Retainer' : 'Bind to Coterie')
+          : wizardConfig.isUpgrade ? (wizardUpgradeCost > 0 ? `Upgrade for ${wizardUpgradeCost} XP` : 'Upgrade (Free)') : 'Save Retainer'}
         extraStep1={wizardCoterie && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '24px' }}>
             <label style={{ fontSize: '12px', fontWeight: 'bold', color: 'rgba(255,255,255,0.6)', textTransform: 'uppercase', letterSpacing: '2px' }}>Blood bond (if ghouled)</label>
@@ -1813,11 +1801,6 @@ export default function RetainersView() {
                         <SmallDots value={r.tier} max={3} />
                         {r.feeding && <GhoulStateBadge state={r.feeding} />}
                         {needsDiscipline(r) && <span style={{ display: 'inline-block', marginTop: '4px', fontSize: '10px', padding: '2px 6px', borderRadius: '4px', color: '#ffb4a7', border: '1px solid rgba(255, 68, 68, 0.5)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Needs a Discipline</span>}
-                        {r.name === 'Migrated Retainer' && (
-                          <div style={{ marginTop: '4px', background: 'rgba(255, 68, 68, 0.2)', color: '#ffb4a7', fontSize: '10px', padding: '2px 6px', borderRadius: '4px', display: 'inline-block', border: '1px solid rgba(255, 68, 68, 0.5)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                            Attention Needed
-                          </div>
-                        )}
                       </div>
                       <button 
                         onClick={(e) => handleToggleFavorite(e, r.id, r.is_favorite)}
@@ -1845,7 +1828,7 @@ export default function RetainersView() {
               </h3>
               {coteries.map(c => {
                 const free = coterieFreeDots(c);
-                const movable = retainers.filter(r => r.tier <= free && r.name !== 'Migrated Retainer');
+                const movable = retainers.filter(r => r.tier <= free);
                 return (
                   <div key={c.id} style={{ marginBottom: '20px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
@@ -1990,7 +1973,7 @@ export default function RetainersView() {
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <h2 className={styles.sheetName}>{selectedRetainer.name}</h2>
-                        {isAdminBypass && !selectedCoterie && (
+                        {!selectedCoterie && (
                           <button onClick={handleRename} style={{ background: 'none', border: 'none', color: 'var(--tint)', cursor: 'pointer', padding: 0 }} title="Rename Retainer">
                             <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>edit</span>
                           </button>
@@ -2001,6 +1984,12 @@ export default function RetainersView() {
                           </button>
                         )}
                       </div>
+
+                      {!selectedCoterie && selectedRetainer.sheet?.starter && (
+                        <p style={{ color: '#e0dedd', opacity: 0.85, fontSize: '13px', lineHeight: 1.5, margin: '8px 0', maxWidth: '46ch' }}>
+                          Made for you from your Retainers dots, with a starter sheet. Build them your own way, for free.
+                        </p>
+                      )}
 
                       {isEditing ? (
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
@@ -2116,6 +2105,21 @@ export default function RetainersView() {
                             {!selectedCoterie && isAdminBypass && (
                               <button type="button" className={styles.actionBtn} onClick={startEditing} disabled={saving}>{icon('edit')}Edit Sheet</button>
                             )}
+                            {!selectedCoterie && (
+                              <>
+                                {selectedRetainer.sheet?.starter && (
+                                  <button type="button" className={styles.actionBtn} onClick={() => handleOpenWizard(selectedRetainer.tier, true, selectedRetainer.id)} disabled={saving}>{icon('construction')}Build their sheet</button>
+                                )}
+                                {[2, 3].filter(t => t > selectedRetainer.tier).map(t => {
+                                  const price = isAdminBypass ? 0 : tierCost(t - selectedRetainer.tier);
+                                  return (
+                                    <button type="button" key={t} className={styles.actionBtn} onClick={() => handleOpenWizard(t, true, selectedRetainer.id, true)} disabled={saving || price > (character.xp || 0)}>
+                                      {icon('upgrade')}Upgrade to Tier {t} ({price ? `${price} XP` : 'free'})
+                                    </button>
+                                  );
+                                })}
+                              </>
+                            )}
                             {selectedCoterie && canManage && (
                               <>
                                 <button type="button" className={styles.actionBtn} onClick={() => openCoterieWizard(selectedCoterie, selectedRetainer.tier, selectedRetainer)} disabled={saving}>{icon('construction')}Rebuild Sheet</button>
@@ -2124,7 +2128,8 @@ export default function RetainersView() {
                                 ))}
                               </>
                             )}
-                            {canManage && (
+                            {/* Only a Storyteller can remove a personal retainer (server rule). */}
+                            {canManage && (selectedCoterie || isAdminBypass) && (
                               <button type="button" className={`${styles.actionBtn} ${styles.actionBtnDanger}`} disabled={saving}
                                 onClick={() => selectedCoterie ? handleCoterieRelease(selectedCoterie, selectedRetainer) : handleDelete(selectedRetainer.id)}>
                                 {icon('person_remove')}{selectedCoterie ? 'Release' : 'Dismiss'}
@@ -2401,46 +2406,6 @@ export default function RetainersView() {
                 </div>
 
               </div>
-
-              {selectedRetainer.name === "Migrated Retainer" && !isEditing && (
-                <div style={{
-                  position: 'absolute',
-                  inset: 0,
-                  zIndex: 50,
-                  backdropFilter: 'blur(12px)',
-                  backgroundColor: 'rgba(10, 5, 20, 0.6)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  textAlign: 'center',
-                  padding: '40px'
-                }}>
-                  <span className="material-symbols-outlined" style={{ color: '#ffb4a7', fontSize: '64px', marginBottom: '24px' }}>warning</span>
-                  <h2 style={{ color: '#fff', fontSize: '28px', marginBottom: '16px', letterSpacing: '1px' }}>Migration Incomplete</h2>
-                  <p style={{ color: '#e5e2e1', fontSize: '16px', lineHeight: '1.6', maxWidth: '400px', marginBottom: '32px' }}>
-                    This retainer was migrated from your old character sheet. You must build their V5 Mortal Template to unlock their sheet.
-                  </p>
-                  <button
-                    className={styles.btnPrimary}
-                    onClick={() => handleOpenWizard(selectedRetainer.tier, true, selectedRetainer.id)}
-                    style={{
-                      background: 'linear-gradient(45deg, var(--tint), #333399)',
-                      border: 'none',
-                      boxShadow: '0 0 15px rgba(255,0,204,0.6), inset 0 0 10px rgba(255,255,255,0.2)',
-                      padding: '12px 32px',
-                      fontWeight: 'bold',
-                      fontSize: '16px',
-                      textTransform: 'uppercase',
-                      letterSpacing: '2px',
-                      color: '#fff',
-                      cursor: 'pointer'
-                    }}
-                  >
-                    Complete Migration
-                  </button>
-                </div>
-              )}
 
             </div>
           ) : (

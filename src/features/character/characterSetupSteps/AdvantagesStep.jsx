@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import styles from '../../../styles/CharacterSetup.module.css';
-import MeritsFlawsPicker, { flattenData, parseDotSpec } from '../MeritsFlawsPicker';
+import MeritsFlawsPicker, { flattenData } from '../MeritsFlawsPicker';
+import { allowedDots } from '../../../utils/dotSpec';
 import { RandomizeButton, StatusIcon } from './StepHelpers';
 
 const pickRandom = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -13,7 +14,7 @@ function randomFill(candidates, budget, { exact = false } = {}) {
   let remaining = budget;
   for (const item of shuffled) {
     if (remaining <= 0) break;
-    const allowed = parseDotSpec(item.dotsSpec).filter(v => v <= remaining);
+    const allowed = allowedDots(item.dotsSpec).filter(v => v <= remaining);
     if (!allowed.length) continue;
     const dots = pickRandom(allowed);
     picked.push({ id: item.id, name: item.name, description: item.description, category: item.category, dots });
@@ -36,8 +37,8 @@ export default function AdvantagesStep({
 
   const randomizeAdvantages = () => {
     const all = flattenData();
-    const meritItems = all.filter(i => i.type === 'Merit' && parseDotSpec(i.dotsSpec).length);
-    const flawItems = all.filter(i => i.type === 'Flaw' && parseDotSpec(i.dotsSpec).length);
+    const meritItems = all.filter(i => i.type === 'Merit' && allowedDots(i.dotsSpec).length);
+    const flawItems = all.filter(i => i.type === 'Flaw' && allowedDots(i.dotsSpec).length);
 
     setMerits(randomFill(meritItems, meritBudget) || []);
 

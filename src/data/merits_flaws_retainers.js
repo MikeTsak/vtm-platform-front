@@ -1,3 +1,4 @@
+import { allowedDots } from '../utils/dotSpec';
 // src/data/merits_flaws_retainers.js
 
 // 🔹 Shared helpers
@@ -159,30 +160,6 @@ export const RETAINER_MERITS_AND_FLAWS = {
     }
 };
 
-function bulletCount(s = '') {
-  const m = String(s).match(/•/g);
-  return m ? m.length : 0;
-}
-
-function parseDotSpec(spec = '') {
-  const src = String(spec).trim();
-  if (!src) return [];
-  if (/\bor\b/i.test(src)) {
-    const opts = src.split(/\bor\b/i).map(s => bulletCount(s)).filter(n => n > 0);
-    return Array.from(new Set(opts)).sort((a, b) => a - b);
-  }
-  if (src.includes('-') || src.includes('–') || src.includes('—') || /\bto\b/i.test(src)) {
-    const [lo, hi] = src.split(/\s*(?:-|–|—|to)\s*/i).map(s => bulletCount(s));
-    if (lo > 0 && hi >= lo) { const out = []; for (let i = lo; i <= hi; i++) out.push(i); return out; }
-  }
-  if (src.includes('+')) {
-    const min = bulletCount(src);
-    return min > 0 ? [min] : [];
-  }
-  const n = bulletCount(src);
-  return n > 0 ? [n] : [];
-}
-
 export function allSelectableAdvantages(isFlaw, isGhoul = false) {
   const out = [];
   for (const [cat, payload] of Object.entries(RETAINER_MERITS_AND_FLAWS)) {
@@ -190,7 +167,7 @@ export function allSelectableAdvantages(isFlaw, isGhoul = false) {
     if (!isGhoul) exclusions.push('Ghouls');
     if (exclusions.includes(cat)) continue;
     const pushIt = (item, category) => {
-      const allowed = parseDotSpec(item.dots);
+      const allowed = allowedDots(item.dots);
       if (!allowed.length) return;
       out.push({ id: item.id, name: item.name, dotsSpec: item.dots, description: item.description, category, allowed });
     };

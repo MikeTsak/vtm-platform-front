@@ -20,6 +20,7 @@ import { MERITS_AND_FLAWS, listAllItems } from '../../data/merits_flaws';
 import { INGRAINED_DISCIPLINE_FLAWS } from '../../data/ingrainedFlaws';
 import { buildXpSpendIdempotencyKey } from '../../utils/idempotencyKey';
 import { XP_RULES } from '../../utils/xpCosts';
+import { allowedDots } from '../../utils/dotSpec';
 import { bloodPotencyLimits, bloodPotencyLimitMessage } from '../../utils/bloodPotencyLimits';
 import FaGlyph from '../../ui/FaGlyph';
 import Inventory from '../inventory/Inventory';
@@ -32,6 +33,7 @@ import MeritsBackgroundsSection from './MeritsBackgroundsSection';
 import Avatar from '../../components/Avatar';
 import SnowChampionBadge from '../../components/SnowChampionBadge';
 import MeritsFlawsDisplay from './MeritsFlawsDisplay';
+import RetainerDotsCard from './RetainerDotsCard';
 import CategoryIcon from './CategoryIcon';
 import { Skeleton } from 'boneyard-js/react';
 import MiniSearch from 'minisearch';
@@ -94,28 +96,6 @@ const MOBILE_NAV_ITEMS = [
 /* ======================================================
    MERITS & FLAWS HELPERS
    ====================================================== */
-function bulletCount(s = '') {
-  const m = String(s).match(/•/g);
-  return m ? m.length : 0;
-}
-function parseDotSpec(spec = '') {
-  const src = String(spec).trim();
-  if (!src) return [];
-  if (/\bor\b/i.test(src)) {
-    const opts = src.split(/\bor\b/i).map(s => bulletCount(s)).filter(n => n > 0);
-    return Array.from(new Set(opts)).sort((a, b) => a - b);
-  }
-  if (src.includes('-') || src.includes('–') || src.includes('—') || /\bto\b/i.test(src)) {
-    const [lo, hi] = src.split(/\s*(?:-|–|—|to)\s*/i).map(s => bulletCount(s));
-    if (lo > 0 && hi >= lo) { const out = []; for (let i = lo; i <= hi; i++) out.push(i); return out; }
-  }
-  if (src.includes('+')) {
-    const min = bulletCount(src);
-    return min > 0 ? [min] : [];
-  }
-  const n = bulletCount(src);
-  return n > 0 ? [n] : [];
-}
 function glyph(n) {
   return '•'.repeat(Math.max(0, Number(n) || 0));
 }
@@ -125,7 +105,7 @@ function allSelectableMerits() {
   for (const [cat, payload] of Object.entries(MERITS_AND_FLAWS)) {
     if (['Caitiff', 'Thin-blood', 'Ghouls', 'Cults'].includes(cat)) continue;
     const pushIt = (item, category) => {
-      const allowed = parseDotSpec(item.dots);
+      const allowed = allowedDots(item.dots);
       if (!allowed.length) return;
       out.push({ id: item.id, name: item.name, dotsSpec: item.dots, description: item.description, category, allowed });
     };
@@ -145,7 +125,7 @@ function allSelectableFlaws() {
   for (const [cat, payload] of Object.entries(MERITS_AND_FLAWS)) {
     if (['Caitiff', 'Thin-blood', 'Ghouls', 'Cults'].includes(cat)) continue;
     const pushIt = (item, category) => {
-      const allowed = parseDotSpec(item.dots);
+      const allowed = allowedDots(item.dots);
       if (!allowed.length) return;
       out.push({ id: item.id, name: item.name, dotsSpec: item.dots, description: item.description, category, allowed });
     };
@@ -1994,12 +1974,9 @@ export default function CharacterView({
                       </div>
                     </div>
                   )}
-                  <div style={{ marginTop: '16px', textAlign: 'center' }}>
-                    <button className={styles.cta} onClick={() => navigate('/retainers', { state: { character: ch, sheet } })}>
-                      <span className="material-symbols-outlined" style={{ fontSize: '18px' }}>storefront</span>
-                      Retainer Marketplace
-                    </button>
-                  </div>
+                  {(isOwnCharacter || isAdmin) && !adminNPCId && !loadPath && !readOnly && (
+                    <RetainerDotsCard character={ch} sheet={sheet} />
+                  )}
                 </div>
                 <div style={{ marginTop: '24px' }}>
                   <TouchstonesConvictionsSection sheet={sheet} setMoralityModalOpen={setMoralityModalOpen} />

@@ -301,11 +301,11 @@ export default function CoterieManager({ adminMode = false }) {
     }
   };
 
-  const contribute = async (characterEntryId) => {
+  const contribute = async (entry) => {
     if (!detail) return false;
     setBusy(true);
     try {
-      const send = (extra) => api.post(`/coteries/${detail.coterie.id}/contribute`, { character_entry_id: characterEntryId, ...extra });
+      const send = (extra) => api.post(`/coteries/${detail.coterie.id}/contribute`, { character_entry_id: entry.id, instance: Number(entry.instance) || 0, ...extra });
       // Retainers dots already used by the player's own retainers only go in together with them.
       const { data } = await send().catch((e) => {
         const d = e.response?.data;

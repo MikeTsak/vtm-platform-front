@@ -31,6 +31,7 @@
 }
 
 .leftColumn {
+  min-width: 0; /* grid items: long lines wrap instead of widening the page */
   display: flex;
   flex-direction: column;
   gap: 32px;
@@ -43,6 +44,7 @@
 }
 
 .rightColumn {
+  min-width: 0;
   height: 100%;
 }
 
@@ -356,6 +358,7 @@
 .sheetHeaderInfo {
   flex: 1;
   min-width: 0;
+  max-width: 100%;
   padding-top: 8px;
 }
 
@@ -364,6 +367,10 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
+}
+
+.sheetNameRow > * {
+  max-width: 100%;
 }
 
 .sheetName {

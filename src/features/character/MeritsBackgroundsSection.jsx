@@ -7,35 +7,13 @@ import { RITUALS } from '../../data/rituals';
 import MiniSearch from 'minisearch';
 import { ShopRow } from '../xp-shop/ShopRow';
 import { XP_RULES } from '../../utils/xpCosts';
+import { allowedDots, isRepeatableMerit, isSameAdvantage } from '../../utils/dotSpec';
+import { RETAINERS_ID } from '../../utils/retainerDots';
+import RetainerDotsCard from './RetainerDotsCard';
 
 const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, searchQuery, spendXP, onUpdateNotes }) => {
   const [editingNoteId, setEditingNoteId] = useState(null);
   const [editNoteText, setEditNoteText] = useState('');
-
-  // Dot-spec parsing helpers (mirrors CharacterView.jsx so both surfaces agree)
-  const bulletCount = useCallback((s = '') => {
-    const m = String(s).match(/•/g);
-    return m ? m.length : 0;
-  }, []);
-
-  const parseDotSpec = useCallback((spec = '') => {
-    const src = String(spec).trim();
-    if (!src) return [];
-    if (/\bor\b/i.test(src)) {
-      const opts = src.split(/\bor\b/i).map(s => bulletCount(s)).filter(n => n > 0);
-      return Array.from(new Set(opts)).sort((a, b) => a - b);
-    }
-    if (src.includes('-') || src.includes('–') || src.includes('—') || /\bto\b/i.test(src)) {
-      const [lo, hi] = src.split(/\s*(?:-|–|—|to)\s*/i).map(s => bulletCount(s));
-      if (lo > 0 && hi >= lo) { const out = []; for (let i = lo; i <= hi; i++) out.push(i); return out; }
-    }
-    if (src.includes('+')) {
-      const min = bulletCount(src);
-      return min > 0 ? [min] : [];
-    }
-    const n = bulletCount(src);
-    return n > 0 ? [n] : [];
-  }, [bulletCount]);
 
   // Helper functions: walks the real { merits, flaws, groups } shape of
   // MERITS_AND_FLAWS (matches the working flattener in CharacterView.jsx).
@@ -47,7 +25,7 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
     const seen = new Set();
     const pushIt = (item, category) => {
       if (seen.has(item.id)) return;
-      const allowed = parseDotSpec(item.dots);
+      const allowed = allowedDots(item.dots);
       if (!allowed.length) return;
       seen.add(item.id);
       out.push({ id: item.id, name: item.name, dotsSpec: item.dots, description: item.description, category, allowed });
@@ -62,14 +40,14 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
       }
     }
     return out;
-  }, [parseDotSpec]);
+  }, []);
 
   const allSelectableFlaws = useMemo(() => {
     const out = [];
     const seen = new Set();
     const pushIt = (item, category) => {
       if (seen.has(item.id)) return;
-      const allowed = parseDotSpec(item.dots);
+      const allowed = allowedDots(item.dots);
       if (!allowed.length) return;
       seen.add(item.id);
       out.push({ id: item.id, name: item.name, dotsSpec: item.dots, description: item.description, category, allowed });
@@ -84,7 +62,7 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
       }
     }
     return out;
-  }, [parseDotSpec]);
+  }, []);
 
   // Memoize all merits and flaws so we can look up their full descriptions later
   const allMeritsFlat = allSelectableMerits;
@@ -155,10 +133,18 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
   // Details pane state
   const detailItem = selectedAdvantage?.item;
   const detailType = selectedAdvantage?.type;
-  const detailAllowed = detailItem?.allowed || [1];
 
   const [detailDots, setDetailDots] = useState(1);
-  const [detailAddSeparate, setDetailAddSeparate] = useState(false);
+  // Which owned entry to raise ('merits:3'), 'new' for a separate one, '' for the default.
+  const [detailTarget, setDetailTarget] = useState('');
+
+  // The selected merit's entries on the sheet, each with its slot so one can be raised.
+  const ownedEntries = useMemo(() => {
+    if (detailType !== 'merit') return [];
+    return [['merits', rawMerits], ['backgrounds', rawBackgrounds]].flatMap(([key, list]) =>
+      list.map((entry, index) => ({ key, index, entry, value: `${key}:${index}` }))
+        .filter(o => isSameAdvantage(o.entry, detailItem.id, detailItem.name)));
+  }, [detailItem, detailType, rawMerits, rawBackgrounds]);
   const [detailMysticSelections, setDetailMysticSelections] = useState([]);
 
   const meritAvailableOblivion = useMemo(() => {
@@ -237,7 +223,7 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
   useEffect(() => {
     if (selectedAdvantage) {
       setDetailDots(selectedAdvantage.item.allowed?.[0] || 1);
-      setDetailAddSeparate(false);
+      setDetailTarget('');
       setDetailMysticSelections([]);
     }
   }, [selectedAdvantage]);
@@ -279,134 +265,48 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
   const meritFiltered = useMemo(() => filterItems(allMeritsFlat, localSearch, activeTab), [filterItems, allMeritsFlat, localSearch, activeTab]);
   const flawFiltered = useMemo(() => filterItems(allFlawsFlat, localSearch, activeTab), [filterItems, allFlawsFlat, localSearch, activeTab]);
 
-  const handleMeritAdd = useCallback(async (merit, targetDots, options = {}) => {
-    const separate = !!options.separate;
+  // Buy a merit: raise the owned entry at `slot` ({ key, index }), or add a new one when slot is null.
+  const handleMeritAdd = useCallback(async (merit, targetDots, { slot = null, picks = [] } = {}) => {
     const nextSheet = JSON.parse(JSON.stringify(sheet));
-
     nextSheet.advantages = nextSheet.advantages || { merits: [], flaws: [] };
     nextSheet.advantages.merits = Array.isArray(nextSheet.advantages.merits) ? nextSheet.advantages.merits : [];
     nextSheet.backgrounds = Array.isArray(nextSheet.backgrounds) ? nextSheet.backgrounds : [];
+    const lists = { merits: nextSheet.advantages.merits, backgrounds: nextSheet.backgrounds };
 
-    const meritsArr = nextSheet.advantages.merits;
-    const bgsArr    = nextSheet.backgrounds;
-
-    if (merit.id === 'other__mystic_of_the_void' && options.notes && options.notes.length) {
-      const optsNotes = Array.isArray(options.notes) ? options.notes : [options.notes];
-      nextSheet.mystic_powers = Array.from(new Set([...(nextSheet.mystic_powers || []), ...optsNotes]));
+    if (picks.length) {
+      nextSheet.mystic_powers = Array.from(new Set([...(nextSheet.mystic_powers || []), ...picks]));
     }
 
-    const sameMerits = meritsArr.filter(m => m.id === merit.id);
-    const sameBgs    = bgsArr.filter(b => b.id === merit.id);
-    const currentDots = [...sameMerits, ...sameBgs].reduce(
-      (max, e) => Math.max(max, Number(e.dots || 0)), 0
-    );
+    // The server keeps Mystic of the Void picks from the entry's notes.
+    const pickNotes = picks.length ? { notes: JSON.stringify(picks) } : {};
 
-    const preferBackgrounds = sameBgs.length > 0;
-
-    if (separate) {
-      const cost = XP_RULES.advantageDot(Number(targetDots) || 0);
-      if (xp < cost) return;
-
-      const instance = sameMerits.length + sameBgs.length + 1;
-      const isRetainerMerit = merit.id === 'backgrounds_retainers__retainers';
-      let notesObj = {};
-      if (options.notes && options.notes.length) {
-        notesObj = Array.isArray(options.notes) ? options.notes : [options.notes];
-      }
-      if (isRetainerMerit) {
-        notesObj.ghoulLevel = 0;
-      }
-      const newEntry = {
+    const target = Number(targetDots);
+    let gained = target;
+    if (slot) {
+      const entry = lists[slot.key][slot.index];
+      gained = target - Number(entry.dots || 0);
+      lists[slot.key][slot.index] = { ...entry, id: merit.id, dots: target, ...pickNotes };
+    } else {
+      const held = [...lists.merits, ...lists.backgrounds].filter(e => isSameAdvantage(e, merit.id, merit.name));
+      lists.merits.push({
         id: merit.id,
         name: merit.name,
-        dots: Number(targetDots),
+        dots: target,
         from: 'xp_shop',
-        instance,
-        notes: JSON.stringify(notesObj),
-      };
-
-      if (preferBackgrounds) bgsArr.push(newEntry);
-      else meritsArr.push(newEntry);
-
-      await spendXP({
-        type: 'advantage',
-        target: merit.id,
-        dots: Number(targetDots),
-        patchSheet: nextSheet,
-      }, `${merit.name} ${targetDots}`);
-      return;
+        // Notes are saved by id + instance, so it must stay unique even after one is removed.
+        instance: Math.max(held.length, ...held.map(e => Number(e.instance) || 0)) + 1,
+        ...pickNotes,
+      });
     }
-
-    const delta = Math.max(0, Number(targetDots) - currentDots);
-    const cost = XP_RULES.advantageDot(delta);
-    if (delta <= 0 || xp < cost) return;
-
-    let upgraded = false;
-
-    const tryUpgradeIn = (arr) => {
-      for (let i = 0; i < arr.length; i++) {
-        const entry = arr[i];
-        if (entry.id === merit.id && Number(entry.dots || 0) === currentDots) {
-          let notesObj = {};
-          if (entry.notes) {
-            try {
-              notesObj = JSON.parse(entry.notes);
-            } catch (e) {
-              notesObj = {};
-            }
-          }
-          if (options.notes && options.notes.length) {
-            const optsNotes = Array.isArray(options.notes) ? options.notes : [options.notes];
-            if (Array.isArray(notesObj)) notesObj = optsNotes;
-            else Object.assign(notesObj, { selectedPowers: optsNotes });
-          }
-          const isRetainerMerit = entry.id === 'backgrounds_retainers__retainers';
-          if (isRetainerMerit && typeof notesObj.ghoulLevel !== 'number') {
-            notesObj.ghoulLevel = 0;
-          }
-          arr[i] = {
-            ...entry,
-            dots: Number(targetDots),
-            notes: JSON.stringify(notesObj),
-          };
-          return true;
-        }
-      }
-      return false;
-    };
-
-    upgraded = preferBackgrounds ? tryUpgradeIn(bgsArr) : tryUpgradeIn(meritsArr);
-    if (!upgraded) {
-      upgraded = preferBackgrounds ? tryUpgradeIn(meritsArr) : tryUpgradeIn(bgsArr);
-    }
-
-    if (!upgraded) {
-      const isRetainerMerit = merit.id === 'backgrounds_retainers__retainers';
-      let notesObj = {};
-      if (options.notes && options.notes.length) {
-        notesObj = Array.isArray(options.notes) ? options.notes : [options.notes];
-      }
-      if (isRetainerMerit) {
-        notesObj.ghoulLevel = 0;
-      }
-      const newMerit = {
-        id: merit.id,
-        name: merit.name,
-        dots: Number(targetDots),
-        from: 'xp_shop',
-        instance: sameMerits.length + sameBgs.length + 1,
-        notes: JSON.stringify(notesObj),
-      };
-      meritsArr.push(newMerit);
-    }
+    if (gained <= 0 || xp < XP_RULES.advantageDot(gained)) return;
 
     await spendXP({
       type: 'advantage',
       target: merit.id,
-      dots: delta,
+      dots: gained,
       patchSheet: nextSheet,
-    }, `${merit.name} ${targetDots}`);
-  }, [sheet, xp, spendXP]);
+    }, `${merit.name} ${targetDots}${!slot && ownedEntries.length ? ' (new)' : ''}`);
+  }, [sheet, xp, spendXP, ownedEntries]);
 
   const handleFlawAdd = useCallback(async (flaw, targetDots) => {
     const nextSheet = JSON.parse(JSON.stringify(sheet));
@@ -430,26 +330,9 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
     }, `${flaw.name} ${targetDots}`);
   }, [sheet, xp, spendXP]);
 
-  const handlePurchase = () => {
-    if (!selectedAdvantage) return;
-    if (selectedAdvantage.type === 'merit') {
-      const isMystic = selectedAdvantage.item.id === 'other__mystic_of_the_void';
-      handleMeritAdd(selectedAdvantage.item, detailDots, { separate: detailAddSeparate, notes: isMystic ? detailMysticSelections : undefined });
-    } else {
-      handleFlawAdd(selectedAdvantage.item, detailDots);
-    }
-  };
-
-  const getOwnedDots = (item, type) => {
-    if (type === 'merit') {
-      return [...meritsList, ...backgroundsList]
-        .filter(m => m.id === item.id)
-        .reduce((max, m) => Math.max(max, Number(m.dots || 0)), 0);
-    }
-    return flawsList
-      .filter(f => f.id === item.id)
-      .reduce((max, m) => Math.max(max, Number(m.dots || 0)), 0);
-  };
+  const ownedFlawDots = (item) => flawsList
+    .filter(f => f.id === item.id)
+    .reduce((max, f) => Math.max(max, Number(f.dots || 0)), 0);
 
   if (searchQuery && meritFiltered.length === 0 && flawFiltered.length === 0) {
     return null;
@@ -602,14 +485,22 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
             const item = detailItem;
             const isFlaw = detailType === 'flaw';
             const themeColor = isFlaw ? 'var(--error)' : 'var(--tint)';
-            const ownedDots = getOwnedDots(item, detailType);
-            const delta = Math.max(0, detailDots - ownedDots);
-            const cost = isFlaw ? 0 : (detailAddSeparate ? XP_RULES.advantageDot(detailDots) : XP_RULES.advantageDot(delta));
-            const isAfford = isFlaw || xp >= cost;
-            const isBlocked = (!detailAddSeparate && delta <= 0) || !isAfford;
+            const repeatable = isRepeatableMerit(item.id);
+            const raisable = ownedEntries.filter(o => item.allowed.some(n => n > Number(o.entry.dots || 0)));
+            const canAddNew = !ownedEntries.length || repeatable;
+            // The chosen entry to raise; null = a new one. A pick that no longer fits falls back to the default.
+            const slot = detailTarget === 'new' && canAddNew
+              ? null
+              : raisable.find(o => o.value === detailTarget) || raisable[0] || null;
+            const maxedOut = !isFlaw && !slot && !canAddNew;
+            const ownedDots = isFlaw ? ownedFlawDots(item) : Number((slot || (maxedOut && ownedEntries[0]))?.entry?.dots || 0);
+            const dotOptions = isFlaw || !slot ? item.allowed : item.allowed.filter(n => n > ownedDots);
+            const dots = dotOptions.includes(detailDots) ? detailDots : dotOptions[0];
+            const cost = isFlaw || maxedOut ? 0 : XP_RULES.advantageDot(dots - ownedDots);
+            const isBlocked = isFlaw ? (!repeatable && dots <= ownedDots) : (maxedOut || xp < cost);
             
             const isMystic = item.id === 'other__mystic_of_the_void';
-            const maxMystic = ['Hecata', 'Lasombra'].includes(ch?.clan || '') && detailDots === 2 ? 3 : 1;
+            const maxMystic = ['Hecata', 'Lasombra'].includes(ch?.clan || '') && dots === 2 ? 3 : 1;
             const isMysticValid = !isMystic || (detailMysticSelections.length > 0 && detailMysticSelections.length <= maxMystic);
             const finalBlocked = isBlocked || !isMysticValid;
 
@@ -639,15 +530,33 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
                   <p style={{ marginBottom: '16px', whiteSpace: 'pre-wrap' }}>{item.description || 'No description available.'}</p>
                   
                   <div style={{ marginTop: '32px', borderTop: '1px solid var(--border-color)', paddingTop: '16px' }}>
-                    <div style={{ fontSize: '12px', letterSpacing: '0.1em', fontWeight: 500, color: 'var(--text-color)', marginBottom: '8px', textTransform: 'uppercase' }}>Select Rating:</div>
+                    {ownedEntries.length > 0 && !maxedOut && (
+                      <label style={{ display: 'block', marginBottom: '16px' }}>
+                        <span style={{ display: 'block', fontSize: '12px', letterSpacing: '0.1em', fontWeight: 500, color: 'var(--text-color)', marginBottom: '8px', textTransform: 'uppercase' }}>Raise one you have, or add a new one:</span>
+                        <select
+                          value={slot ? slot.value : 'new'}
+                          onChange={e => { setDetailTarget(e.target.value); setDetailDots(0); }}
+                          style={{ width: '100%', padding: '12px', borderRadius: '4px', border: '1px solid var(--border-color)', backgroundColor: 'var(--surface-color, #1a1a1f)', color: 'var(--text-color)', fontSize: '14px', cursor: 'pointer' }}
+                        >
+                          {raisable.map(o => {
+                            const about = o.entry.desc || o.entry.description || (/^[[{]/.test(o.entry.notes || '') ? '' : o.entry.notes) || '';
+                            return <option key={o.value} value={o.value}>Raise {o.entry.name} {glyf(Number(o.entry.dots || 0))}{about ? `: ${about.slice(0, 40)}` : ''}</option>;
+                          })}
+                          {canAddNew && <option value="new">Add a new, separate {item.name}</option>}
+                        </select>
+                      </label>
+                    )}
+                    <div style={{ fontSize: '12px', letterSpacing: '0.1em', fontWeight: 500, color: 'var(--text-color)', marginBottom: '8px', textTransform: 'uppercase' }}>{maxedOut ? 'Already at its highest rating' : 'Select Rating:'}</div>
                     
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'var(--surface-lighter, rgba(255, 255, 255, 0.06))', padding: '12px', borderRadius: '4px' }}>
                       <select 
-                        value={detailDots} 
+                        value={maxedOut ? ownedDots : dots}
+                        disabled={maxedOut}
+                        aria-label="Rating"
                         onChange={e => setDetailDots(Number(e.target.value))}
                         style={{ backgroundColor: 'transparent', border: 'none', color: themeColor, fontSize: '20px', fontWeight: 600, outline: 'none', cursor: 'pointer' }}
                       >
-                        {detailAllowed.map(n => (
+                        {(maxedOut ? [ownedDots] : dotOptions).map(n => (
                           <option key={n} value={n} style={{ color: 'var(--text-color)', backgroundColor: 'var(--surface-color, #1a1a1f)' }}>{glyf(n)} ({n})</option>
                         ))}
                       </select>
@@ -656,14 +565,7 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
                       </span>
                     </div>
 
-                    {!isFlaw && ['Allies', 'Contacts', 'Resources', 'Retainers', 'Influence', 'Status'].includes(item.name) && (
-                      <label style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '16px', cursor: 'pointer' }}>
-                        <input type="checkbox" checked={detailAddSeparate} onChange={e => setDetailAddSeparate(e.target.checked)} />
-                        <span style={{ fontSize: '14px', color: 'var(--text-muted)' }}>Add as another instance</span>
-                      </label>
-                    )}
-
-                    {isMystic && detailDots === 2 && !['Hecata', 'Lasombra'].includes(ch?.clan || '') && (
+                    {isMystic && dots === 2 && !['Hecata', 'Lasombra'].includes(ch?.clan || '') && (
                       <div style={{ marginTop: '16px', padding: '10px 12px', borderRadius: '4px', border: '1px solid var(--error)', backgroundColor: 'rgba(180,15,31,0.08)', fontSize: '13px', color: 'var(--text-color)' }}>
                         The 2nd dot only does something for Hecata and Lasombra (3 power picks instead of 1). You're still limited to 1 pick at this rating — this upgrade would cost {cost} XP for no extra benefit.
                       </div>
@@ -737,8 +639,13 @@ const MeritsBackgroundsSection = ({ sheet, xp, ch, knownPowerNamesAndIds, search
                 </div>
 
                 <div style={{ padding: '24px', backgroundColor: 'var(--surface-color, rgba(20, 20, 25, 0.8))', borderTop: '1px solid var(--border-color)', marginTop: 'auto' }}>
+                  {item.id === RETAINERS_ID && <RetainerDotsCard character={ch} sheet={sheet} reminder />}
                   <button 
-                    onClick={handlePurchase}
+                    onClick={async () => {
+                      if (isFlaw) await handleFlawAdd(item, dots);
+                      else await handleMeritAdd(item, dots, { slot, picks: isMystic ? detailMysticSelections : [] });
+                      setDetailDots(0); // back to the cheapest next step
+                    }}
                     disabled={finalBlocked}
                     style={{
                       width: '100%',

@@ -1,4 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { mergeAdvantages } from '../../utils/dotSpec';
+import { retainerDots } from '../../utils/retainerDots';
+import { listAllItems } from '../../data/merits_flaws';
 import api, { formatApiError } from '../../core/api';
 import styles from '../../styles/CharacterSetup.module.css';
 import { normalizeFromFlatAny, normalizeTouchstoneArray } from './sheetShape';
@@ -54,6 +57,12 @@ const RULES = {
 /* ---------- Utils ---------- */
 const flat = (obj) => Object.values(obj).flat();
 
+// Predator types name the Backgrounds they grant; with the catalog id they can
+// be contributed to a coterie like any other.
+const BACKGROUND_IDS = Object.fromEntries(listAllItems()
+  .filter(m => m.type === 'Merit' && m.id?.startsWith('backgrounds_')).map(m => [m.name, m.id]));
+const withBackgroundId = (g) => (g.id || !BACKGROUND_IDS[g.name] ? g : { ...g, id: BACKGROUND_IDS[g.name] });
+
 /* ---------- Draft autosave (localStorage) ---------- */
 // Only used for the real player-facing wizard, never for admin NPC creation.
 const DRAFT_KEY = 'vtm_character_draft_v1';
@@ -86,6 +95,7 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
   const location = useLocation();
   const isTesting = new URLSearchParams(location.search).get('test') === '1';
   const [successOpen, setSuccessOpen] = useState(false);
+  const [builtRetainerDots, setBuiltRetainerDots] = useState(0);
   const [isRebuilding, setIsRebuilding] = useState(false);
 
 
@@ -315,18 +325,6 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
   const stripName = (s) =>
     String(s || '').replace(/\(.*?\)/g, '').replace(/\+\d+.*/g, '').trim();
 
-  // Coalesce advantages by name (sum dots), drop empties
-  const coalesceAdv = (list) => {
-    const by = {};
-    (list || []).forEach((r) => {
-      const name = (r?.name || r?.id || '').trim();
-      const dots = Number(r?.dots || r?.rating || 0);
-      if (!name || dots <= 0) return;
-      by[name] = (by[name] || 0) + dots;
-    });
-    return Object.entries(by).map(([name, dots]) => ({ name, dots }));
-  };
-
 
   const save = async () => {
     const dateErr = validateAdultDates({ birthDate, deathDate }, 'character');
@@ -337,8 +335,12 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
     let skillDotsOut = { ...skillDots };
     let discMap = { ...derivedDisciplineDots };
     let extraSpecialties = [];
-    let meritsOut = (merits || []).filter(m => (m.name || m.id || '').trim() && Number(m.dots || 0) > 0);
-    let flawsOut  = (flaws  || []).filter(f => (f.name || f.id || '').trim() && Number(f.dots  || 0) > 0);
+    const meritPicks = (merits || []).filter(m => (m.name || m.id || '').trim() && Number(m.dots || 0) > 0);
+    const flawPicks  = (flaws  || []).filter(f => (f.name || f.id || '').trim() && Number(f.dots  || 0) > 0);
+
+    // What the predator type grants on top of the picks
+    const meritGrants = [];
+    const flawGrants = [];
 
     let humanityOut = humanity;
     let bloodPotencyOut = bloodPotency;
@@ -370,19 +372,19 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
     if (P.picks?.backgroundChoice && predatorPicks.backgroundChoice) {
       const nm = stripName(predatorPicks.backgroundChoice);
       const dots = parseDotsFromText(predatorPicks.backgroundChoice, 1);
-      meritsOut.push({ name: nm, dots });
+      meritGrants.push({ name: nm, dots });
     }
 
     if (P.picks?.havenFlawChoice && predatorPicks.havenFlawChoice) {
       const nm = stripName(predatorPicks.havenFlawChoice);
       const dots = parseDotsFromText(predatorPicks.havenFlawChoice, 1);
-      flawsOut.push({ name: nm, dots });
+      flawGrants.push({ name: nm, dots });
     }
 
     if (P.picks?.flawChoice && predatorPicks.flawChoice) {
       const nm = stripName(predatorPicks.flawChoice);
       const dots = parseDotsFromText(predatorPicks.flawChoice, 1);
-      flawsOut.push({ name: nm, dots });
+      flawGrants.push({ name: nm, dots });
     }
 
     // 4) Pools: backgroundPool & flawPool
@@ -391,7 +393,7 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
       const vals = predatorPicks.pools?.[key] || {};
       Object.entries(vals).forEach(([nm, v]) => {
         const dots = Number(v) || 0;
-        if (dots > 0) meritsOut.push({ name: nm, dots });
+        if (dots > 0) meritGrants.push({ name: nm, dots });
       });
     });
 
@@ -400,15 +402,15 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
       const vals = predatorPicks.pools?.[key] || {};
       Object.entries(vals).forEach(([nm, v]) => {
         const dots = Number(v) || 0;
-        if (dots > 0) flawsOut.push({ name: nm, dots });
+        if (dots > 0) flawGrants.push({ name: nm, dots });
       });
     });
 
     // 5) Static effects from Predator
-    if (P.effects?.merits)        meritsOut.push(...P.effects.merits);
-    if (P.effects?.backgrounds)   meritsOut.push(...P.effects.backgrounds);
-    if (P.effects?.flaws)         flawsOut.push(...P.effects.flaws);
-    if (P.effects?.feedingFlaws)  flawsOut.push(...P.effects.feedingFlaws);
+    if (P.effects?.merits)        meritGrants.push(...P.effects.merits);
+    if (P.effects?.backgrounds)   meritGrants.push(...P.effects.backgrounds);
+    if (P.effects?.flaws)         flawGrants.push(...P.effects.flaws);
+    if (P.effects?.feedingFlaws)  flawGrants.push(...P.effects.feedingFlaws);
 
     if (typeof P.effects?.humanity === 'number') {
       humanityOut = Math.max(1, Math.min(10, humanityOut + P.effects.humanity));
@@ -417,11 +419,8 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
       bloodPotencyOut = Math.max(0, Math.min(10, (bloodPotencyOut || 0) + P.effects.bloodPotency));
     }
 
-    // 6) Coalesce duplicate advantages by name (sum dots)
-    meritsOut = coalesceAdv(meritsOut);
-    flawsOut  = coalesceAdv(flawsOut);
 
-    // 7) Final payload (include predator freebies)
+    // 6) Final payload (include predator freebies)
     const payload = {
       name, concept, chronicle, ambition, desire,
       birthDate: birthDate || undefined, deathDate: deathDate || undefined,
@@ -431,7 +430,7 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
       specialties: [...(specialties || []).filter(Boolean), ...extraSpecialties],
       disciplines: discMap,
       disciplinePowers: disciplinePowerPicks,
-      advantages: { merits: meritsOut, flaws: flawsOut },
+      advantages: { merits: mergeAdvantages(meritPicks, meritGrants.map(withBackgroundId)), flaws: mergeAdvantages(flawPicks, flawGrants) },
       morality: {
         tenets,
         convictions: (convictions || []).filter(Boolean),
@@ -446,6 +445,8 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
       // Store the structured shape every later save writes (see sheetShape.js),
       // not the flat wizard payload, so no reader ever sees two formats.
       const { data } = await api.post(url, { name, clan, sheet: normalizeFromFlatAny({ sheet: payload }) });
+      // Counts the predator type's Retainers as well as the picked ones.
+      setBuiltRetainerDots(forNPC ? 0 : retainerDots(payload));
 
       // Store the created character data if returned by API
       // This ensures we have the server-generated ID and any other fields
@@ -737,9 +738,9 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
           <p className={styles.modalBody}>
             Now see your character, select Discipline powers, and spend your first XP.
           </p>
-          {merits.some(m => m.name === 'Retainers') && (
+          {builtRetainerDots > 0 && (
             <p className={styles.modalBody} style={{ marginTop: -8 }}>
-              You took the <b>Retainers</b> merit: build their full sheet on the Retainers page whenever you're ready.
+              You have {builtRetainerDots} <b>Retainers</b> {builtRetainerDots === 1 ? 'dot' : 'dots'}: build who serves you on the Retainers page, for free, whenever you're ready.
             </p>
           )}
           <div className={styles.modalActions}>
@@ -750,7 +751,7 @@ export default function CharacterSetup({ onDone, forNPC = false  }) {
             >
               Go to Character
             </button>
-            {merits.some(m => m.name === 'Retainers') && (
+            {builtRetainerDots > 0 && (
               <button
                 className={styles.ghostBtn}
                 onClick={() => navigate('/retainers', { replace: true })}

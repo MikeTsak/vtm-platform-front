@@ -244,8 +244,9 @@ function contributableEntries(character) {
 }
 
 function ContributeDialog({ coterie, entries, onClose, onConfirm, busy }) {
-  const [picked, setPicked] = useState(entries[0]?.id || null);
-  const entry = entries.find((e) => e.id === picked);
+  // A background can be held several times (three Havens), so the entry itself is picked.
+  const [picked, setPicked] = useState(0);
+  const entry = entries[picked];
   const key = entry ? CONTRIBUTABLE_BACKGROUNDS[entry.id] : null;
   const held = (coterie.backgrounds || []).find((b) => b.key === key);
   const heldDots = held ? Number(held.dots) || 0 : 0;
@@ -267,7 +268,7 @@ function ContributeDialog({ coterie, entries, onClose, onConfirm, busy }) {
             disabled={busy || !entry || overflow}
             onClick={() => {
               if (!window.confirm(`Give your ${COTERIE_BACKGROUNDS[key]?.name || entry.name} ${given} to ${coterie.name}? It leaves your sheet for good.`)) return;
-              onConfirm(entry.id);
+              onConfirm(entry);
             }}
           >
             {busy ? 'Working…' : 'Contribute'}
@@ -276,14 +277,14 @@ function ContributeDialog({ coterie, entries, onClose, onConfirm, busy }) {
       }
     >
       <div className={styles.dialogTraitList}>
-        {entries.map((e) => {
+        {entries.map((e, i) => {
           const k = CONTRIBUTABLE_BACKGROUNDS[e.id];
           return (
             <div
-              key={`${e.id}-${e.instance || 0}`}
+              key={`${e.id}-${e.instance || 0}-${i}`}
               className={styles.dialogTraitItem}
-              aria-selected={picked === e.id}
-              onClick={() => setPicked(e.id)}
+              aria-selected={picked === i}
+              onClick={() => setPicked(i)}
             >
               <span className={styles.dialogTraitName}>{COTERIE_BACKGROUNDS[k]?.name || e.name}</span>
               <span className={styles.dialogTraitCurrent}>Yours: {Number(e.dots) || 0}</span>
@@ -853,8 +854,8 @@ export default function CoterieSheet({
           entries={contributable}
           busy={busy}
           onClose={() => setShowContribute(false)}
-          onConfirm={async (entryId) => {
-            const ok = await onContribute(entryId);
+          onConfirm={async (entry) => {
+            const ok = await onContribute(entry);
             if (ok) setShowContribute(false);
           }}
         />
