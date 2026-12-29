@@ -75,7 +75,8 @@ Vite reads `.env` in development and `.env.production` for builds. Restart the d
 | `npm run preview` | Serve the production build locally |
 | `npm run dev:bones` / `npm run bones` | Boneyard capture mode, then regenerate skeletons into `src/bones` |
 | `npm run doctor` | React Doctor static analysis (also runs in CI) |
-| `npm run deploy` | Build, then upload to production over FTPS |
+| `npm run deploy` | New version, build, upload to production over FTPS, Git tag |
+| `npm run deploy:minor` | Same, for a release with new features (1.0.3 to 1.1.0) |
 | `npm run deploy:nobuild` | Upload the existing `build/` |
 | `npm run deploy:dry` | Show what would change without uploading |
 | `npm run deploy:force` | Build and re-upload every file |
@@ -106,6 +107,8 @@ The V5 rules data in `src/data` is the single source of truth. After editing it,
 ## Deployment
 
 `npm run deploy` builds and pushes `build/` to `portal.attlarp.gr` over FTPS. It is **non-destructive**: it only creates or overwrites files that exist in `build/` and never deletes anything on the server, so `.htaccess`, PHP helpers and old hashed chunks stay in place. Unchanged files are skipped. HTML and the dynamic root files (`manifest.json`, the service worker) are always re-uploaded, HTML last, so users never load a page whose chunks aren't there yet.
+
+**Versions.** A deploy stops if anything is uncommitted. It takes the next number after the last Git tag, commits it, builds, and tags the commit once the upload is through, so an upload that broke off keeps its number for the next try. The footer shows the version and commit, for example `v1.0.3 (abc1234)`. After a deploy, `git push` (with `git config push.followTags true`, once per clone) sends the tag. `git log v1.0.2..v1.0.3 --oneline` lists what changed.
 
 The first time, copy `deploy.config.example.json` to `deploy.config.json` (gitignored) and fill in the FTP credentials.
 

@@ -1,6 +1,6 @@
 {
   "name": "front",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "homepage": "https://portal.attlarp.gr",
   "dependencies": {
@@ -53,10 +53,11 @@
     "icons": "node scripts/icons.mjs",
     "preview": "vite preview",
     "doctor": "npx react-doctor@latest",
-    "deploy": "vite build && node scripts/deploy.mjs",
+    "deploy": "node scripts/deploy.mjs --build",
+    "deploy:minor": "node scripts/deploy.mjs --build --bump minor",
     "deploy:nobuild": "node scripts/deploy.mjs",
     "deploy:dry": "node scripts/deploy.mjs --dry-run",
-    "deploy:force": "vite build && node scripts/deploy.mjs --force",
+    "deploy:force": "node scripts/deploy.mjs --build --force",
     "deploy:rollback": "node scripts/deploy.mjs --rollback"
   },
   "eslintConfig": {

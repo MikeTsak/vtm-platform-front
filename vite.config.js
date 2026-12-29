@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
@@ -47,6 +48,21 @@ const iconCheck = {
   },
 };
 
+// "1.0.3 (abc1234)" in the page for the footer and scripts/deploy.mjs; "+" = uncommitted changes.
+// In the page, not the bundle: there it would rename nearly every JS file on every deploy.
+const appVersion = {
+  name: 'app-version',
+  transformIndexHtml() {
+    const git = (...args) => execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8' }).trim();
+    const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
+    let build = '';
+    try {
+      build = ` (${git('rev-parse', '--short', 'HEAD')}${git('status', '--porcelain') ? '+' : ''})`;
+    } catch { /* no Git here: the number alone */ }
+    return [{ tag: 'meta', attrs: { name: 'app-version', content: version + build }, injectTo: 'head' }];
+  },
+};
+
 // https://vitejs.dev/config/
 export default defineConfig(async ({ mode }) => {
   // The boneyard plugin launches headless Chromium on dev-server start AND after
@@ -73,6 +89,7 @@ export default defineConfig(async ({ mode }) => {
   plugins: [
     react(),
     iconCheck,
+    appVersion,
     // Generates multiple sizes of the clan symbol/logo images at build time
     // (see src/data/clans.js), those ship as one 330px/300px master each
     // today, downloaded in full by every consumer from a 14px badge up to a

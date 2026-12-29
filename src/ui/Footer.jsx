@@ -2,6 +2,9 @@
 import React from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
+// Written into the page by vite.config.js.
+const VERSION = document.querySelector('meta[name="app-version"]')?.content;
+
 export default function Footer() {
   const location = useLocation();
   const isDomains = location.pathname === '/domains';
@@ -128,6 +131,7 @@ export default function Footer() {
               <button type="button" onClick={handleClearCache} className="text-on-surface-variant hover:text-error transition-colors flex items-center gap-1 group focus:outline-none ml-2">
                 <span className="material-symbols-outlined text-[12px] opacity-60 group-hover:opacity-100">delete_sweep</span> Cache
               </button>
+              {VERSION && <span className="text-on-surface-variant normal-case tracking-normal select-all" title="Portal version: include it when you report a problem">v{VERSION}</span>}
             </div>
           </div>
 
