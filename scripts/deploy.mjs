@@ -10,14 +10,13 @@
  *   --dry-run, -n    list actions, upload nothing
  *   --force,   -f    re-upload every file even if the remote size already matches
  *   --verbose, -v    print the raw FTP command/response log
- *   --build          bump the version, commit it and build first (what `deploy` does)
+ *   --build          build first, with the next version number (what `deploy` does)
  *   --bump <type>    patch (default), minor or major
- *   --allow-dirty    deploy with uncommitted changes (emergencies; the version is not tagged)
  *
  * Versions: the number is counted from the last Git tag, and the tag is made only
  * once the upload is through, so a deploy that broke off keeps its number for the
  * next try. The page carries "1.0.3 (abc1234)" (vite.config.js) and the footer
- * shows it; `git push` sends the tag too.
+ * shows it: the number and the last commit. `git push` sends the tag. Nothing is committed.
  *
  * Why non-destructive: this only ever creates/overwrites the files that exist
  * in build/. It never deletes anything on the server, so:
@@ -43,7 +42,7 @@ import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import { uncommitted, nextVersion, commitRelease, tagRelease } from './release.mjs';
+import { nextVersion, tagRelease } from './release.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -95,7 +94,6 @@ const VERBOSE = has('--verbose', '-v');
 const ROLLBACK = has('--rollback');
 const NO_PING = has('--no-ping', '-P');
 const BUILD = has('--build') && !DRY_RUN && !ROLLBACK;
-const ALLOW_DIRTY = has('--allow-dirty');
 const BUMP_TYPE = argv.includes('--bump') ? argv[argv.indexOf('--bump') + 1] : 'patch';
 
 /* ---------------------------------------------------------------- config --- */
@@ -226,24 +224,13 @@ for (const [k, v] of Object.entries({ host: HOST, user: USER, password: PASSWORD
 
 /* --------------------------------------------------- new version and build --- */
 if (BUILD) {
-  const dirty = uncommitted(ROOT);
-  if (dirty.length) {
-    const list = [...dirty.slice(0, 15), ...(dirty.length > 15 ? [`and ${dirty.length - 15} more`] : [])];
-    if (ALLOW_DIRTY) printWarning(`${dirty.length} uncommitted files: this version will not be tagged`, list);
-    else die(`${dirty.length} uncommitted files. Commit them first, then deploy.`, [...list, '', 'Emergency only: npm run deploy -- --allow-dirty']);
-  }
-  const pkgFile = path.join(ROOT, 'package.json');
-  const pkg = fs.readFileSync(pkgFile, 'utf8');
-  const current = JSON.parse(pkg).version;
   try {
-    const version = nextVersion(ROOT, current, BUMP_TYPE);
-    console.log(`  version: ${c.dim(current)} to ${c.boldCyan(version)}`);
-    // Committed before the build, so the commit shown in the footer is the one that gets the tag.
-    fs.writeFileSync(pkgFile, pkg.replace(/("version":\s*")[^"]+/, (_, key) => key + version));
-    if (!dirty.length) commitRelease(ROOT, version, ['package.json']);
+    const { version } = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    process.env.APP_VERSION = nextVersion(ROOT, version, BUMP_TYPE); // read by vite.config.js
   } catch (err) {
-    die(`could not prepare the new version: ${String(err.stderr || err.message).trim()}`);
+    die(`could not work out the version: ${String(err.stderr || err.message).trim()}`);
   }
+  console.log(`  version: ${c.boldCyan(process.env.APP_VERSION)}`);
   const { build } = await import('vite');
   await build({ root: ROOT });
 }
@@ -527,15 +514,15 @@ if (!DRY_RUN && !NO_PING && uploaded > 0) {
   liveStatus = await verifyLiveSite(SITE_URL, mainAsset);
 }
 
-// What the uploaded page says it is; a "+" means it was built with uncommitted changes.
-const [, builtVersion, builtCommit, builtDirty] =
-  fs.readFileSync(path.join(LOCAL_DIR, 'index.html'), 'utf8').match(/name="app-version" content="([\d.]+) \((\w+)(\+?)\)"/) || [];
+// What the uploaded page says it is.
+const [, builtVersion, builtCommit] =
+  fs.readFileSync(path.join(LOCAL_DIR, 'index.html'), 'utf8').match(/name="app-version" content="([\d.]+) \((\w+)\)"/) || [];
 let tagLine = '';
-if (!DRY_RUN && builtVersion && !builtDirty) {
+if (!DRY_RUN && builtVersion) {
   // Already live here, so a Git problem is a warning, not a failure.
   try {
-    const { tag, isNew, changes } = tagRelease(ROOT, builtVersion, builtCommit);
-    if (isNew) tagLine = `  ${c.bold('tagged:')}      ${c.boldGreen(tag)}, ${changes.length} changes. Send it to GitHub with: ${c.boldCyan('git push')}\n`;
+    const { tag, isNew } = tagRelease(ROOT, builtVersion, builtCommit);
+    if (isNew) tagLine = `  ${c.bold('tagged:')}      ${c.boldGreen(tag)} on ${builtCommit}. Send it to GitHub with: ${c.boldCyan('git push')}\n`;
   } catch (err) {
     printWarning(`v${builtVersion} is live, but tagging it in Git failed`, [String(err.stderr || err.message).trim()]);
   }
@@ -547,7 +534,7 @@ console.log(
     c.boldGreen('========================================================================\n') +
     c.boldGreen(`  ${DRY_RUN ? 'DRY RUN COMPLETE' : 'FRONTEND DEPLOY SUCCESSFUL'}\n`) +
     c.boldGreen('========================================================================\n') +
-    `  ${c.bold('version:')}     ${c.boldCyan(builtVersion ? `${builtVersion} (${builtCommit}${builtDirty})` : 'unknown')}\n` +
+    `  ${c.bold('version:')}     ${c.boldCyan(builtVersion ? `${builtVersion} (${builtCommit})` : 'unknown')}\n` +
     `  ${c.bold('uploaded:')}    ${c.boldGreen(`${uploaded} files`)} (${mb(sentBytes)})\n` +
     `  ${c.bold('unchanged:')}   ${c.green(`${skipped} files`)}\n` +
     (backedUpIndex ? `  ${c.bold('backup:')}      ${c.green('index.html saved to index.html.prev')}\n` : '') +

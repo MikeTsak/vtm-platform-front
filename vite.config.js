@@ -1,9 +1,9 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { imagetools } from 'vite-imagetools';
+import { headCommit, lastTag } from './scripts/release.mjs';
 
 const BONEYARD_ROUTES = [
   '/',
@@ -48,18 +48,18 @@ const iconCheck = {
   },
 };
 
-// "1.0.3 (abc1234)" in the page for the footer and scripts/deploy.mjs; "+" = uncommitted changes.
+// "1.0.3 (abc1234)", the version and the last commit, in the page for the footer and scripts/deploy.mjs.
 // In the page, not the bundle: there it would rename nearly every JS file on every deploy.
 const appVersion = {
   name: 'app-version',
   transformIndexHtml() {
-    const git = (...args) => execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8' }).trim();
-    const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8'));
-    let build = '';
+    const cwd = import.meta.dirname;
+    let content = 'dev';
     try {
-      build = ` (${git('rev-parse', '--short', 'HEAD')}${git('status', '--porcelain') ? '+' : ''})`;
-    } catch { /* no Git here: the number alone */ }
-    return [{ tag: 'meta', attrs: { name: 'app-version', content: version + build }, injectTo: 'head' }];
+      // Outside a deploy it is the last deployed number.
+      content = `${process.env.APP_VERSION || lastTag(cwd)?.slice(1) || '0.0.0'} (${headCommit(cwd)})`;
+    } catch { /* no Git here */ }
+    return [{ tag: 'meta', attrs: { name: 'app-version', content }, injectTo: 'head' }];
   },
 };
 
