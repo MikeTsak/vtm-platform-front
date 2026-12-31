@@ -9,7 +9,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import api, { formatApiError } from '../core/api';
 import { ToolIcon, fmtSnow } from './snowArt';
-import { playNote, sfx } from './snowSynth';
+import { audio, playNote, sfx } from './snowSynth';
+import { playSkiMusic } from './skiMusic';
 import { artUrl, FORMS } from './snowSkiArt';
 import { POWERS, YEAR, report, times } from './snowSkiRun';
 import { playRun } from './snowSki3d';
@@ -73,6 +74,7 @@ function Run({ info, beasts, tier, sound, onOver, onDone, onLost }) {
   const rideRef = useRef(null);
   const live = useRef({});
   live.current = { sound, onOver, onDone, onLost };
+  const tune = useRef({ go: false, fast: 0, near: false, power: false, over: false }); // what the music follows
   const [hud, setHud] = useState({ y: 0, sun: info.sun.start, taken: 0, count: 3, score: 0, times: 1, fill: 0, bump: 0, place: 0, powers: [], next: null, pop: null });
   useEffect(() => {
     hostRef.current.focus({ preventScroll: true }); // or Space would press the button that leaves
@@ -87,6 +89,7 @@ function Run({ info, beasts, tier, sound, onOver, onDone, onLost }) {
     const ahead = info.board.filter((b) => !b.me && b.best > 0).sort((a, b) => a.best - b.best); // who there is to pass
     const on = (ev, s, count) => {
       ev?.forEach((e) => SOUND[e] && sfx(SOUND[e], live.current.sound));
+      Object.assign(tune.current, { go: count <= 0, fast: Math.max(0, Math.min(1, (s.v - info.speed.start) / (info.speed.top - info.speed.start))), near: s.sun <= info.sun.hit, power: POWERS.some((id) => s[id]), over: s.over });
       const now = performance.now();
       const tick = Math.ceil(count / 0.8);
       if (tick !== ticked) { ticked = tick; if (tick > 0) playNote(64, 0.12, live.current.sound); }
@@ -116,6 +119,12 @@ function Run({ info, beasts, tier, sound, onOver, onDone, onLost }) {
     try { game = playRun(hostRef.current, { info, ride: new XMLSerializer().serializeToString(svg), calm: calm(), on, talkClass: css.talk, beasts }); } catch { live.current.onLost(); }
     return () => { clearTimeout(timer); game?.stop(); };
   }, [info, beasts]);
+  useEffect(() => {
+    if (!sound) return undefined;
+    tune.current.over = false;
+    const music = playSkiMusic(tune.current, audio());
+    return music.stop;
+  }, [sound, info]);
   return (
     <>
       <div ref={hostRef} className={css.slope} tabIndex={-1} role="img" aria-label="Η πίστα, από πίσω σου. Βελάκια ή σύρσιμο: δεξιά, αριστερά, πάνω για άλμα, κάτω για σκύψιμο." />

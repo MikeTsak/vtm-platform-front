@@ -13,7 +13,7 @@ import { createPortal, flushSync } from 'react-dom';
 import api, { formatApiError } from '../core/api';
 import { fmtSnow } from './snowArt';
 import { sfx } from './snowSynth';
-import { DEFAULT_VOLUME, playCasinoMusic } from './casinoMusic';
+import { DEFAULT_VOLUME, playBand } from './casinoMusic';
 import { symlogo, symlogoWhite } from '../data/clans';
 import css from '../styles/SnowCasino.module.css';
 
@@ -1186,7 +1186,7 @@ export default function SnowCasino({ gs, live: liveBal = gs.balance, setGs, run,
   const changeVol = (v) => { setVol(v); localStorage.setItem('casino-volume', String(v)); bandRef.current?.setVolume(v); };
   useEffect(() => { // starts the band, stops it on leaving; the volume is read once here, the slider then drives the live band
     if (!music) return undefined;
-    const band = playCasinoMusic({ volume: vol, onTrack: setTrack });
+    const band = playBand({ volume: vol, onTrack: setTrack });
     bandRef.current = band;
     return () => { bandRef.current = null; band.stop(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

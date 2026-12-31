@@ -94,6 +94,7 @@ function make() {
         tone(f * 3, at, 0.08, 0.02 * vol, 'triangle');
       }
     },
+    ac,
     now() { return ac.currentTime; },
     close() { ac.close(); },
     resume() { if (ac.state === 'suspended') ac.resume(); },
@@ -121,6 +122,13 @@ export function sfx(name, on) {
   if (!synth) synth = make();
   synth?.resume();
   if (synth?.[name]) synth[name]();
+}
+
+// The context the sounds play on, already opened by a tap: the ski run's music shares it (skiMusic.js).
+export function audio() {
+  if (!synth) synth = make();
+  synth?.resume();
+  return synth?.ac;
 }
 
 // One note of a carol (midi pitch, length in seconds).

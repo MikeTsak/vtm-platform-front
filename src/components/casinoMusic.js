@@ -8,7 +8,8 @@
 //  - the funk groove "When you are high on funk" (104 bpm, E minor), kept from the first version. Its
 //    title is the user's; the notes are not taken from any score.
 // createBand() schedules onto any AudioContext (the real one, or an OfflineAudioContext for a render);
-// playCasinoMusic() is the live one: it starts the band and hands back { stop, setVolume }.
+// playBand() is the live one: it starts the band and hands back { stop, setVolume }. The ski run plays its
+// own tune with it (skiMusic.js).
 const VOL = 0.45; // master gain with the slider full; it is squared, so the default 0.7 sits at the old 0.22
 export const DEFAULT_VOLUME = 0.7;
 const hz = (m) => 440 * 2 ** ((m - 69) / 12);
@@ -178,9 +179,9 @@ const FUNK = {
 export const TRACKS = [STOMP, LUCKY, FUNK];
 
 // ── the band ──────────────────────────────────────────────────────────────────────────────────
-// createBand(ac, { volume, onTrack, track }): schedule(horizon) plays everything that starts before
+// createBand(ac, { volume, onTrack, track, tracks }): schedule(horizon) plays everything that starts before
 // `horizon` (seconds on ac's clock) and moves on to the next tune once a tune has had its laps.
-export function createBand(ac, { volume = DEFAULT_VOLUME, onTrack, track = 0 } = {}) {
+export function createBand(ac, { volume = DEFAULT_VOLUME, onTrack, track = 0, tracks = TRACKS } = {}) {
   const vol = ac.createGain(); // the slider
   const master = ac.createGain(); // everything plays into this one: each tune's own level trim
   const comp = ac.createDynamicsCompressor();
@@ -345,11 +346,38 @@ export function createBand(ac, { volume = DEFAULT_VOLUME, onTrack, track = 0 } =
     hiss(t, 0.07, filter('bandpass', 2600, 1, air));
     vibrato(o, t, end, len);
   };
-  const ins = { kick, snare, hat, ride, crash, bass, upright, clav, piano, horns, lead, sax };
+  // a pop piano (the ski run): bright on the hammer, darker as it rings, cut when the key comes up
+  const keys = (t, notes, v, len) => { // one filter for the whole chord: cheap enough for phones
+    const g = out(send), low = hz(Math.min(...notes));
+    const held = Math.max(0.09, len * STEP * 0.95), end = t + held + 0.14;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.1 * v, t + 0.003);
+    g.gain.setTargetAtTime(0.02 * v, t + 0.003, 0.28);
+    g.gain.setTargetAtTime(0.0001, t + held, 0.03);
+    const lp = filter('lowpass', 900, 0.6, g);
+    lp.frequency.setValueAtTime(Math.min(9000, low * 9 + 1500), t);
+    lp.frequency.exponentialRampToValueAtTime(Math.min(4000, low * 3 + 500), t + 0.3);
+    for (const m of notes) osc('sawtooth', hz(m), t, end, lp);
+    osc('triangle', hz(notes[0]), t, end, lp);
+  };
+  // a glockenspiel, and a shake of sleigh bells (the ski run)
+  const bell = (t, m, v) => {
+    for (const [x, peak, ring] of [[1, 0.16, 0.7], [2, 0.05, 0.4], [5.4, 0.02, 0.1]]) {
+      const g = out(send);
+      osc('sine', hz(m) * x, t, env(g, t, peak * v, 0.002, 0.01, ring), g);
+    }
+  };
+  const sleigh = (t, v) => {
+    const g = out();
+    env(g, t, 0.5 * v, 0.004, 0.01, 0.11);
+    hiss(t, 0.14, filter('bandpass', 8200, 3, g));
+  };
+  const level = (t, v) => master.gain.setTargetAtTime(v, t, 0.03); // a tune's own loud and soft parts
+  const ins = { level, kick, snare, hat, ride, crash, bass, upright, clav, piano, horns, lead, sax, keys, bell, sleigh };
 
-  let ti = 0, tr = TRACKS[0], step = 0, played = 0, next = ac.currentTime + 0.15;
+  let ti = 0, tr = tracks[0], step = 0, played = 0, next = ac.currentTime + 0.15;
   const setTrack = (k, at) => {
-    ti = k % TRACKS.length; tr = TRACKS[ti]; step = 0;
+    ti = k % tracks.length; tr = tracks[ti]; step = 0;
     STEP = 60 / tr.bpm / tr.div;
     delay.delayTime.setValueAtTime(60 / tr.bpm * 0.75, at); // a dotted eighth
     master.gain.setValueAtTime(tr.trim, at);
@@ -363,6 +391,7 @@ export function createBand(ac, { volume = DEFAULT_VOLUME, onTrack, track = 0 } =
     schedule(horizon) {
       while (next < horizon) {
         if (step >= tr.laps * tr.lap) setTrack(ti + 1, next);
+        if (tr.tempo) { STEP = 60 / tr.tempo() / tr.div; delay.delayTime.setTargetAtTime(STEP * 3, next, 0.5); }
         tr.play(step, next + (step % 2 ? STEP * tr.swing : 0), ins);
         next += STEP; step++; played++;
       }
@@ -371,15 +400,17 @@ export function createBand(ac, { volume = DEFAULT_VOLUME, onTrack, track = 0 } =
       vol.gain.cancelScheduledValues(ac.currentTime);
       vol.gain.setTargetAtTime(0, ac.currentTime, 0.12);
     },
+    disconnect() { comp.disconnect(); },
   };
 }
 
-// The live band: { volume (0..1), onTrack(title) } -> { stop, setVolume }
-export function playCasinoMusic({ volume = DEFAULT_VOLUME, onTrack } = {}) {
+// The live band: { volume (0..1), onTrack(title), tracks, ac } -> { stop, setVolume }. `ac`: an audio context
+// that a tap has already opened, borrowed and left open; without it the band has its own.
+export function playBand({ volume = DEFAULT_VOLUME, onTrack, tracks, ac: lent } = {}) {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return { stop() {}, setVolume() {} };
-  const ac = new AC();
-  const band = createBand(ac, { volume, onTrack });
+  const ac = lent || new AC();
+  const band = createBand(ac, { volume, onTrack, tracks });
   const tick = () => band.schedule(ac.currentTime + 0.2);
   const timer = setInterval(tick, 25);
   tick();
@@ -397,7 +428,7 @@ export function playCasinoMusic({ volume = DEFAULT_VOLUME, onTrack } = {}) {
       window.removeEventListener('pointerdown', wake, true);
       document.removeEventListener('visibilitychange', vis);
       band.close();
-      setTimeout(() => ac.close().catch(() => {}), 600);
+      if (lent) { wake(); setTimeout(() => band.disconnect(), 600); } else setTimeout(() => ac.close().catch(() => {}), 600);
     },
   };
 }
