@@ -21,6 +21,14 @@ function make() {
     o.connect(g).connect(ac.destination);
     o.start(at); o.stop(at + len + 0.02);
   };
+  // noise through a filter that slides from one pitch to another
+  const sweep = (f1, f2, len, vol, at = ac.currentTime) => {
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+    s.buffer = noise; s.playbackRate.value = 0.09 / len; f.type = 'bandpass'; f.Q.value = 1.1; g.gain.value = vol;
+    f.frequency.setValueAtTime(f1, at); f.frequency.exponentialRampToValueAtTime(f2, at + len);
+    s.connect(f).connect(g).connect(ac.destination);
+    s.start(at);
+  };
   return {
     crunch() { // a scoop: band-passed noise burst
       const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
@@ -28,6 +36,14 @@ function make() {
       g.gain.value = 0.28;
       s.connect(f).connect(g).connect(ac.destination);
       s.start();
+    },
+    // the ski run (snowSki3d.js): skis cutting across, a near miss, a ρόδι bursting, fireworks far away
+    carve() { sweep(1500, 500, 0.14, 0.09); },
+    swish() { sweep(700, 3400, 0.2, 0.2); },
+    splat() { sweep(900, 240, 0.09, 0.2); },
+    boom() {
+      const t = ac.currentTime;
+      [0, 0.24, 0.46].forEach((d, i) => { tone(70 - i * 6, t + d, 0.35, 0.16, 'triangle'); sweep(2600, 700, 0.09, 0.06, t + d + 0.05); });
     },
     chime() { // bought a tool
       const t = ac.currentTime;
@@ -103,6 +119,7 @@ function make() {
 export function sfx(name, on) {
   if (!on) return;
   if (!synth) synth = make();
+  synth?.resume();
   if (synth?.[name]) synth[name]();
 }
 

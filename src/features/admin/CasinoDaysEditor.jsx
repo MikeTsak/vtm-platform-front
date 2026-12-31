@@ -1,8 +1,8 @@
 // src/features/admin/CasinoDaysEditor.jsx
 //
 // A list of Athens dates a snow-game event opens on: Mike's Casino (the
-// default, app_settings snow_casino_days via /api/admin/snow/casino-days) or
-// Κάλαντα (CAROL_DAYS below: snow_carol_days via /api/admin/snow/carol-days).
+// default, app_settings snow_casino_days via /api/admin/snow/casino-days),
+// Κάλαντα (CAROL_DAYS: snow_carol_days) or Κατάβαση στην Πάρνηθα (SKI_DAYS: snow_ski_days).
 // Admin > Snow and the admin Calendar both show these editors over the same
 // lists, so they always agree; onChange lets the Calendar redraw its day markers.
 import React, { useEffect, useState } from 'react';
@@ -25,6 +25,14 @@ export const CAROL_DAYS = {
   color: '#7dd3fc',
   desc: "A Κάλαντα tab opens in the snow game for the whole day (Athens time): players go from haven to haven playing carols (Piano Tiles) for treats of snow, once per haven per night.",
   noun: 'carol',
+};
+export const SKI_DAYS = {
+  endpoint: '/admin/snow/ski-days',
+  title: 'Κατάβαση στην Πάρνηθα days',
+  icon: 'downhill_skiing',
+  color: '#ff9f68',
+  desc: 'A ski run opens in the snow game for the whole day (Athens time): an endless run down Πάρνηθα with the sunrise right behind, next to a chill Θηριάνθρωπος. The first three runs of the day pay snow, and it counts for the season board.',
+  noun: 'ski',
 };
 
 export default function CasinoDaysEditor({ onChange, kind = CASINO_DAYS }) {

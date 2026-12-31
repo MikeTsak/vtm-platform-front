@@ -3,7 +3,7 @@ import api, { formatApiError } from '../../core/api';
 import { formatEuDate } from '../../utils/dateFormatter';
 import { MIN_MEMBERS } from '../../data/coterieRules';
 import styles from '../../styles/Admin.module.css';
-import CasinoDaysEditor, { CAROL_DAYS } from './CasinoDaysEditor';
+import CasinoDaysEditor, { CAROL_DAYS, SKI_DAYS } from './CasinoDaysEditor';
 
 const DEFAULT_CLANS = [
   'Ventrue', 'Brujah', 'Toreador', 'Tremere', 'Malkavian',
@@ -108,6 +108,8 @@ export default function AdminCalendarTab() {
   const onCasinoDays = useCallback((d) => setCasinoDays(d), []);
   const [carolDays, setCarolDays] = useState([]); // Κάλαντα (snow game), edited by the second editor below
   const onCarolDays = useCallback((d) => setCarolDays(d), []);
+  const [skiDays, setSkiDays] = useState([]); // Κατάβαση στην Πάρνηθα (snow game), the third editor
+  const onSkiDays = useCallback((d) => setSkiDays(d), []);
   // The Helpers' strike (snow game): its dates on the calendar, set in Admin > Snow.
   const [strikeDays, setStrikeDays] = useState({});
   const [marketDays, setMarketDays] = useState({}); // the snow stock market: opens / Santa Caine closes it (Admin > Snow)
@@ -1301,6 +1303,12 @@ export default function AdminCalendarTab() {
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Κάλαντα</span>
                           </div>
                         )}
+                        {skiDays.includes(dateStr) && (
+                          <div title="Κατάβαση στην Πάρνηθα is open in the snow game (edit below)" style={{ fontSize: '0.6rem', fontWeight: 800, background: 'rgba(255, 159, 104, 0.2)', border: '1px solid #ff9f68', color: '#ffc9a8', borderRadius: '3px', padding: '2px 4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap', overflow: 'hidden', lineHeight: 1.2 }}>
+                            <span className="material-symbols-outlined" style={{ fontSize: '12px', flexShrink: 0 }}>downhill_skiing</span>
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>Κατάβαση</span>
+                          </div>
+                        )}
                         {marketDays[dateStr] && (
                           <div title="Stock market in the snow game (edit in Admin > Snow)" style={{ fontSize: '0.6rem', fontWeight: 800, background: 'rgba(255, 176, 0, 0.18)', border: '1px solid #ffb000', color: '#ffd27a', borderRadius: '3px', padding: '2px 4px', display: 'flex', alignItems: 'center', gap: '3px', whiteSpace: 'nowrap', overflow: 'hidden', lineHeight: 1.2 }}>
                             <span className="material-symbols-outlined" style={{ fontSize: '12px', flexShrink: 0 }}>candlestick_chart</span>
@@ -1588,10 +1596,15 @@ export default function AdminCalendarTab() {
             <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#7dd3fc' }}>music_note</span>
             <span>Sky blue: Κάλαντα open in the snow game (edit below, or in Admin &gt; Snow)</span>
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span className="material-symbols-outlined" style={{ fontSize: '14px', color: '#ff9f68' }}>downhill_skiing</span>
+            <span>Orange: Κατάβαση στην Πάρνηθα open in the snow game (edit below, or in Admin &gt; Snow)</span>
+          </div>
         </div>
 
         <CasinoDaysEditor onChange={onCasinoDays} />
         <CasinoDaysEditor onChange={onCarolDays} kind={CAROL_DAYS} />
+        <CasinoDaysEditor onChange={onSkiDays} kind={SKI_DAYS} />
 
         {bloodHunts.length > 0 && (
           <div style={{ padding: '0.75rem', background: 'var(--glass-inset)', borderRadius: 'var(--radius-sm)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>

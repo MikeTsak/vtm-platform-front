@@ -269,6 +269,13 @@
 .tabs .carolTab.tabOn { color: #0b1a33; background: #7dd3fc; }
 .carolTab :global(.material-symbols-outlined) { font-size: 20px; }
 .tabs:has(.carolTab) .casinoTab, .tabs:has(.casinoTab) .carolTab { flex-basis: calc(50% - 6px); }
+/* Κατάβαση στην Πάρνηθα (only on ski days): its own row, the colours of the sunrise */
+.tabs .skiTab {
+  flex-basis: 100%; grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  color: #1e1b2e; background: linear-gradient(90deg, #ffb38a, #ffd23f); border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink);
+}
+.tabs .skiTab.tabOn { background: #ffd23f; }
+.skiTab :global(.material-symbols-outlined) { font-size: 20px; }
 /* Η Πύλη του Ηλυσίου (only while the Helpers' strike is on): its own row, picket-sign red */
 .tabs .elyTab {
   flex-basis: 100%; display: flex; align-items: center; justify-content: center; gap: 6px;

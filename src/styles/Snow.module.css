@@ -238,6 +238,11 @@
 .marketNews b { color: #ffb000; text-shadow: none; }
 .marketNews .casinoGo { background: #ffb000; color: #0b2219; }
 .marketNews .casinoX { color: #f4f7f2; }
+.skiNews { background: #2b3270; box-shadow: inset 0 0 0 2px #ff9f68, 4px 4px 0 #1e1b2e; color: #fffaf0; }
+.skiNews > :global(.material-symbols-outlined) { color: #ffd23f; }
+.skiNews b { color: #ffd23f; text-shadow: none; }
+.skiNews .casinoGo { background: #ffd23f; }
+.skiNews .casinoX { color: #fffaf0; }
 .chipGrass { background: radial-gradient(circle at 35% 30%, #cdeeff, #7fc4ea); }
 .grassNews { background: #2f6b1a; box-shadow: inset 0 0 0 2px #8ede5a, 4px 4px 0 #1e1b2e; }
 .grassNews b { color: #ffd23f; text-shadow: none; }

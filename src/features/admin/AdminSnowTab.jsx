@@ -8,8 +8,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import api, { formatApiError } from '../../core/api';
 import StatsTab from './StatsTab';
-import CasinoDaysEditor, { CAROL_DAYS } from './CasinoDaysEditor';
+import CasinoDaysEditor, { CAROL_DAYS, SKI_DAYS } from './CasinoDaysEditor';
 import { loadFont } from '../../components/snowArt';
+import { useSnow, toggleSnow } from '../../components/Snowfall';
 
 const DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Athens' });
 
@@ -18,6 +19,7 @@ export default function AdminSnowTab() {
   const [season, setSeason] = useState(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
+  const device = useSnow();
 
   useEffect(() => { loadFont(); }, []); // the game's handwriting, for the cards and the exported image
 
@@ -65,6 +67,14 @@ export default function AdminSnowTab() {
             <div style={{ position: 'absolute', top: '4px', left: enabled ? '32px' : '4px', width: '24px', height: '24px', background: 'var(--text-color)', borderRadius: '50%', transition: 'left 0.3s ease' }} />
           </div>
         </div>
+        {/* Players have this on Home, which admins never see: without it a device switched off stays off. */}
+        {device.available && (
+          <div style={card}>
+            <h3 style={{ margin: 0, fontSize: '1.2rem' }}>Snow on this device</h3>
+            <div style={sub}>{device.enabled ? 'On. Only this browser is affected, not the players.' : 'Off, so the game is hidden in this browser. Nobody else is affected.'}</div>
+            <button type="button" style={btn} onClick={toggleSnow}>{device.enabled ? 'Turn off here' : 'Turn on here'}</button>
+          </div>
+        )}
         <div style={{ background: 'var(--glass-inset)', padding: '1.2rem 1.5rem', borderRadius: 'var(--radius-md)', border: '1px solid var(--glass-border)' }}>
           <h3 style={{ margin: 0, fontSize: '1.2rem' }}>{season ? `Season ${season.key} ends in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}` : 'Season'}</h3>
           <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginTop: '0.3rem' }}>
@@ -74,7 +84,7 @@ export default function AdminSnowTab() {
         </div>
       </div>
       <LiveControls />
-      <div style={{ marginBottom: '1.5rem', display: 'grid', gap: '0.75rem' }}><CasinoDaysEditor /><CasinoDaysEditor kind={CAROL_DAYS} /></div>
+      <div style={{ marginBottom: '1.5rem', display: 'grid', gap: '0.75rem' }}><CasinoDaysEditor /><CasinoDaysEditor kind={CAROL_DAYS} /><CasinoDaysEditor kind={SKI_DAYS} /></div>
       {msg && <div aria-live="polite" style={{ marginBottom: '1rem', color: 'var(--text-secondary)' }}>{msg}</div>}
       <StatsTab endpoint="/admin/snow/stats" defaultTitle="Η Χειμερινή Αυλή" seasonal theme="snow" onData={onData} />
     </div>

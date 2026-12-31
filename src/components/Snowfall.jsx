@@ -121,8 +121,15 @@ const BUFF_TOAST = {
 
 // Κάλαντα (GET /snow/me): who sang at my door since I last looked (and how many παρέες wait for my
 // answer), the treats of doors that answered my παρέες (collected by that same call), the city's tree.
+// Κατάβαση στην Πάρνηθα closed with you in the first three: paid with whichever answer comes first after it
+// (its badge is earned in that same answer, so one message says both)
+function skiNotice(d) {
+  const badge = (d.fresh_achievements || []).includes('ski_champ') && d.achievements.find((a) => a.id === 'ski_champ');
+  return `Κατάβαση στην Πάρνηθα: ${d.ski_prize.place}η θέση στο σκορ! +${fmtSnow(d.ski_prize.amount)} χιόνι${badge ? `. Μυστικό επίτευγμα: ${badge.name}` : ''}`;
+}
 const who = (names) => `${names.slice(0, 3).join(', ')}${names.length > 3 ? ` και άλλοι ${names.length - 3}` : ''}`;
 function carolNotice(d) {
+  if (d.ski_prize) return skiNotice(d);
   if (d.carolers?.length) {
     return `Κάλαντα στην πόρτα σου! ${who(d.carolers)} ${d.carolers.length === 1 ? 'σου τα είπε' : 'σου τα είπαν'}.${d.carol_wait ? ' Άνοιξε τα Κάλαντα για να τα ακούσεις και να απαντήσεις.' : ''}`;
   }
@@ -137,6 +144,7 @@ const CASINO_KEY = 'snow_casino_seen';
 const HAVEN_KEY = 'snow_haven_seen';
 const MARKET_KEY = 'snow_market_seen';
 const GRASS_KEY = 'snow_grass_seen';
+const SKI_KEY = 'snow_ski_seen';
 const athensDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens' }).format(new Date());
 const readSeen = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
 const markSeen = (key) => { try { localStorage.setItem(key, athensDay()); } catch { /* private mode */ } };
@@ -162,6 +170,7 @@ export default function Snowfall() {
   const [casinoSeen, setCasinoSeen] = useState(() => readSeen(CASINO_KEY));
   const [havenSeen, setHavenSeen] = useState(() => readSeen(HAVEN_KEY));
   const [marketSeen, setMarketSeen] = useState(() => readSeen(MARKET_KEY));
+  const [skiSeen, setSkiSeen] = useState(() => readSeen(SKI_KEY));
   const [away, setAway] = useState(null);
   const [gifts, setGifts] = useState([]);        // snow gifts received since last seen: [{ from: name | null (secret admirer), landed }]
   const [toast, setToast] = useState(null);      // { key, text }
@@ -195,11 +204,13 @@ export default function Snowfall() {
     }
     api.get('/snow/me')
       .then(({ data }) => {
-        if (!alive) return;
+        const prize = () => { if (data.ski_prize) setToast({ key: Date.now(), text: skiNotice(data) }); }; // told once, so also when this answer came too late to be used
+        if (!alive) { prize(); return; }
         setGs(data); setCanSee(true);
         if (data.away) { setAway(data.away); setToast({ key: Date.now(), text: `While you were away your helpers cleared ${fmtSnow(data.away.amount)} snow` }); }
         if (data.gifts?.length) { setGifts(data.gifts); setToast({ key: Date.now(), text: giftLine(data.gifts[0]) }); }
         else if (carolNotice(data)) setToast({ key: Date.now(), text: carolNotice(data) });
+        prize(); // over any other message
       })
       // No character: nobody to score. Admins still see the flake (the window explains).
       .catch(() => { if (alive) { setGs(null); setCanSee(roleFlags(user).isAdmin); } });
@@ -273,6 +284,7 @@ export default function Snowfall() {
       setToast({ key: Date.now(), text: `${secret ? 'Μυστικό ' : ''}Επίτευγμα: ${fresh.map((a) => a.name).join(', ')} (${gain})` });
       sfx('chime', soundRef.current);
     }
+    if (data?.ski_prize) { setToast({ key: Date.now(), text: skiNotice(data) }); sfx('jingle', soundRef.current); }
   }, []);
 
   const openGrass = () => { markSeen(GRASS_KEY); setGrassSeen(athensDay()); setOpen(true); };
@@ -622,6 +634,18 @@ export default function Snowfall() {
           <span><b>Mike's Casino</b> άνοιξε στην Πάρνηθα! Μόνο απόψε: πόνταρε το χιόνι σου.</span>
           <button type="button" className={css.casinoGo} onClick={() => { markSeen(CASINO_KEY); setCasinoSeen(athensDay()); openGame('casino'); }}>Μπες</button>
           <button type="button" className={css.casinoX} aria-label="Close" onClick={() => { markSeen(CASINO_KEY); setCasinoSeen(athensDay()); }}>
+            <span className="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      )}
+
+      {/* Κατάβαση στην Πάρνηθα (New Year's Day): same strip, after the others have had their turn */}
+      {gs?.ski?.open && !open && skiSeen !== athensDay() && !(gs?.casino?.open && casinoSeen !== athensDay()) && !(gs?.ely?.open && havenSeen !== athensDay()) && !(gs?.market?.open && marketSeen !== athensDay()) && (
+        <div className={`${css.casinoNews} ${css.skiNews} no-print`} role="status">
+          <span className="material-symbols-outlined" aria-hidden="true">downhill_skiing</span>
+          <span>Καλή χρονιά! <b>Κατάβαση στην Πάρνηθα</b> με τον πρώτο ήλιο του 2027 από πίσω σου. Ένας Θηριάνθρωπος σε περιμένει, χαλαρά.</span>
+          <button type="button" className={css.casinoGo} onClick={() => { markSeen(SKI_KEY); setSkiSeen(athensDay()); openGame('ski'); }}>Πάμε</button>
+          <button type="button" className={css.casinoX} aria-label="Close" onClick={() => { markSeen(SKI_KEY); setSkiSeen(athensDay()); }}>
             <span className="material-symbols-outlined">close</span>
           </button>
         </div>

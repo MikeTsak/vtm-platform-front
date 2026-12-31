@@ -1,0 +1,183 @@
+/* Κατάβαση στην Πάρνηθα (SnowSki.jsx): the snow game's doodle look, out on the mountain at night.
+   Full screen, phones first. The slope itself is 3D (snowSki3d.js). */
+.mountain {
+  --ink: #1e1b2e;
+  --paper: #fffaf0;
+  --sun: #ffd23f;
+  --blood: #e63946;
+  --mint: #7ae582;
+  /* never end on `cursive` (see SnowGame.module.css) */
+  --hand: 'Patrick Hand', 'Comic Relief', 'Comic Sans MS', sans-serif;
+  --orb: radial-gradient(circle at 78% 12%, #fffaf0 0 34px, rgba(255, 250, 240, 0.18) 35px 64px, transparent 65px);
+  --sky: linear-gradient(180deg, #232a63 0%, #4a4f9c 55%, #7d7fc4 100%);
+  position: fixed; inset: 0; z-index: 10000; overflow-y: auto; overscroll-behavior: contain;
+  font-family: var(--hand); font-size: 18px; line-height: 1.25; color: var(--ink);
+  background:
+    url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 400' preserveAspectRatio='none'><g stroke='%231e1b2e' stroke-width='4' stroke-linejoin='round' vector-effect='non-scaling-stroke'><path d='M-20 420 V190 L90 120 L170 165 L300 60 L395 130 L470 95 L610 205 L720 150 L850 40 L960 125 L1040 90 L1220 200 V420 Z' fill='%23a9b8e6'/><path d='M300 60 L395 130 L360 138 L330 112 L306 150 L282 118 L240 142 L208 134 Z M850 40 L960 125 L920 132 L884 100 L858 140 L826 102 L784 122 L754 118 Z' fill='%23fff'/><path d='M-20 420 V300 Q130 235 300 285 T640 290 T960 270 T1220 300 V420 Z' fill='%23eef3ff'/></g></svg>") 0 100% / 100% 46% no-repeat,
+    var(--orb),
+    var(--sky);
+  background-attachment: fixed;
+}
+.morning {
+  --orb: radial-gradient(circle at 50% 56%, #ffd23f 0 70px, rgba(255, 210, 63, 0.35) 71px 130px, transparent 131px);
+  --sky: linear-gradient(180deg, #6a5fb0 0%, #f08a5d 38%, #ffd9a0 62%);
+}
+.mountain h1, .mountain h2 { margin: 0; font-family: var(--hand) !important; /* Admin.module.css forces Playfair on headings */ font-weight: 400; }
+.mountain p { margin: 0; }
+.playing { overflow: hidden; overscroll-behavior: none; background: #262e70; }
+
+/* nothing behind the run is painted while it lasts: phones need the time */
+body:has(> .playing) > :not(.mountain) { visibility: hidden !important; }
+.slope { outline: none; --dawn: 0; position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+/* the sky behind the 3D: night, and the morning that fades in over it (--dawn, snowSki3d.js) only when it catches you */
+.slope::before, .slope::after { content: ''; position: absolute; inset: 0 0 42% 0; }
+.slope::before { background: radial-gradient(circle at 80% 24%, #fffaf0 0 26px, rgba(255, 250, 240, 0.16) 27px 48px, transparent 49px), radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent), radial-gradient(2px 2px at 26% 48%, #fff, transparent), radial-gradient(1.5px 1.5px at 38% 16%, #fff, transparent), radial-gradient(2px 2px at 57% 36%, #fff, transparent), radial-gradient(1.5px 1.5px at 69% 58%, #fff, transparent), radial-gradient(1.5px 1.5px at 91% 52%, #fff, transparent), linear-gradient(180deg, #070a22, #262e70 86%); }
+.slope::after { opacity: var(--dawn); background: linear-gradient(180deg, #6a5fb0, #f08a5d 52%, #ffc59b 86%); }
+.slope > canvas { z-index: 1; }
+.talk {
+  position: absolute; z-index: 2; left: 0; top: 0; max-width: min(250px, 56vw); padding: 7px 13px; pointer-events: none; text-align: center; text-wrap: balance;
+  font-size: 19px; line-height: 1.15; background: var(--paper); border: 3px solid var(--ink); border-radius: 15px 11px 16px 10px;
+}
+.glow { position: absolute; z-index: 1; inset: 0; pointer-events: none; background: linear-gradient(0deg, rgba(255, 170, 40, 0.85), rgba(255, 196, 80, 0.28) 24%, transparent 46%); }
+.count { position: absolute; z-index: 2; inset: 19% 0 7%; display: flex; flex-direction: column; justify-content: space-between; align-items: center; pointer-events: none; text-align: center; }
+.count b { font-weight: 400; font-size: clamp(84px, 17vh, 150px); line-height: 0.9; color: var(--sun); -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; }
+.count p { max-width: 90vw; padding: 6px 16px; font-size: 21px; background: var(--paper); border: 3px solid var(--ink); border-radius: 15px 11px 16px 10px; }
+.count span { white-space: nowrap; }
+/* what just happened, for a moment, above the road: nothing may cover what is coming */
+.pop {
+  width: max-content; max-width: 94vw; text-align: center; text-wrap: balance;
+  font-size: clamp(24px, 5vw, 32px); line-height: 1.05; color: var(--sun); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; animation: pop 0.28s cubic-bezier(0.2, 1.5, 0.5, 1);
+}
+@keyframes pop { from { scale: 0.5; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pop, .times, .points { animation: none !important; } }
+
+.top {
+  position: relative; z-index: 3; display: flex; justify-content: space-between; gap: 8px; pointer-events: none;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+}
+.btn {
+  pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; justify-content: center; padding: 4px 12px;
+  cursor: pointer; font: inherit; color: var(--ink); background: var(--paper);
+  border: 3px solid var(--ink); border-radius: 14px 10px 14px 9px / 10px 14px 9px 14px; box-shadow: 3px 3px 0 var(--ink); touch-action: manipulation;
+}
+.btn:active, .go:active, .quiet:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--ink); }
+.btn:focus-visible, .go:focus-visible, .quiet:focus-visible { outline: 3px dashed var(--sun); outline-offset: 3px; }
+
+/* while skiing */
+.hud {
+  position: absolute; z-index: 2; left: 50%; top: max(10px, env(safe-area-inset-top)); transform: translateX(-50%); width: min(420px, calc(100vw - 148px));
+  display: grid; gap: 6px; justify-items: center; pointer-events: none; text-align: center;
+}
+.dawn { position: relative; width: 100%; height: 30px; box-sizing: border-box; background: #2b3270; border: 3px solid var(--ink); border-radius: 12px 9px 13px 8px; }
+.dawn i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #f08a5d, var(--sun)); border-radius: 8px 0 0 7px; transition: width 0.15s linear; }
+.dawn .sun { position: absolute; z-index: 1; top: 50%; width: 24px; height: 24px; margin: -15px 0 0 -8px; background: var(--sun); border: 3px solid var(--ink); border-radius: 50%; transition: left 0.15s linear; }
+.dawn b { position: relative; z-index: 2; font-weight: 400; font-size: 17px; line-height: 24px; color: #fff; text-shadow: 0 0 3px var(--ink), 0 1px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink); }
+.near { background: #8f1d2c; }
+.stats { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; }
+.metres { font-weight: 400; font-size: 30px; line-height: 1; color: #fff; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
+.points { animation: bump 0.22s ease-out; font-weight: 400; font-size: 25px; line-height: 1; color: var(--sun); -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; font-variant-numeric: tabular-nums; }
+@keyframes bump { 40% { scale: 1.22; } }
+.place { padding: 1px 8px 2px; font-size: 17px; line-height: 1.2; color: #fff; background: var(--ink); border-radius: 9px 7px 10px 6px; white-space: nowrap; }
+.times { font-weight: 400; font-size: 22px; line-height: 1; padding: 2px 9px 3px; background: linear-gradient(90deg, var(--sun) var(--fill, 0%), #fff3c4 var(--fill, 0%)); border: 2px solid var(--ink); border-radius: 9px 7px 10px 6px; animation: pop 0.28s cubic-bezier(0.2, 1.5, 0.5, 1); }
+.powers { display: flex; gap: 6px; }
+.power { position: relative; width: 44px; padding: 4px 4px 9px; box-sizing: border-box; background: var(--paper); border: 2px solid var(--ink); border-radius: 10px 8px 11px 7px; overflow: hidden; }
+.power img { display: block; width: 100%; height: 30px; object-fit: contain; }
+.power i { position: absolute; left: 0; bottom: 0; height: 6px; background: var(--mint); border-top: 2px solid var(--ink); }
+.next { max-width: 100%; font-size: 17px; line-height: 1.1; color: #fff; text-shadow: 0 0 3px var(--ink), 0 1px 0 var(--ink), 1px 0 0 var(--ink), -1px 0 0 var(--ink), 0 -1px 0 var(--ink); overflow-wrap: anywhere; }
+.year { display: inline-flex; gap: 3px; }
+.year i { width: 22px; height: 24px; display: grid; place-items: center; font-style: normal; font-size: 18px; background: var(--paper); border: 2px solid var(--ink); border-radius: 6px 5px 7px 4px; }
+.year .got { background: var(--mint); }
+
+/* before and after */
+.menu { position: relative; z-index: 1; width: min(980px, 100%); box-sizing: border-box; margin: 0 auto; padding: 14px 14px calc(28px + env(safe-area-inset-bottom)); display: grid; gap: 18px; }
+.hero { display: grid; gap: 12px; color: #fff; }
+.hero h1 { font-size: clamp(38px, 9.5vw, 66px); line-height: 0.98; text-wrap: balance; color: #fff; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+.hero p { max-width: 34ch; margin: 12px 0; font-size: 20px; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; } /* outlined like the title: on a small phone it lies over the snowy peaks */
+.hero .left { margin: 12px 0 0; font-size: 18px; }
+.crew { display: flex; align-items: flex-end; justify-content: center; }
+.crew img { height: clamp(150px, 42vw, 250px); }
+.crew img:not(:first-child) { margin-left: -14px; }
+.go {
+  cursor: pointer; font: inherit; font-size: 28px; line-height: 1; padding: 13px 34px; color: var(--ink); background: var(--sun);
+  border: 4px solid var(--ink); border-radius: 20px 14px 22px 13px / 14px 20px 13px 21px; box-shadow: 5px 5px 0 var(--ink); touch-action: manipulation;
+}
+.go:hover:not(:disabled) { background: #ffe07a; }
+.go:disabled { opacity: 0.6; cursor: wait; }
+.quiet { cursor: pointer; font: inherit; padding: 10px 18px; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 13px 10px 14px 9px; box-shadow: 3px 3px 0 var(--ink); }
+
+.cols { display: grid; gap: 18px; align-items: start; }
+.card { min-width: 0; padding: 16px; background: var(--paper); border: 4px solid var(--ink); border-radius: 22px 14px 24px 13px / 14px 22px 13px 22px; box-shadow: 5px 5px 0 var(--ink); }
+.card h2 { margin-bottom: 10px; font-size: 27px; line-height: 1.05; color: var(--ink); }
+.how { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.how li { display: grid; grid-template-columns: 46px 1fr; gap: 12px; align-items: center; }
+.pic { height: 46px; display: grid; place-items: center; }
+.year.pic { display: flex; align-items: center; }
+.pic img, .pic svg { max-width: 46px; max-height: 46px; }
+.how .kit { display: block; }
+.kit ul { list-style: none; margin: 0; padding: 10px; display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px 14px; background: #ece9ff; border: 2px solid var(--ink); border-radius: 13px 10px 14px 9px; }
+.kit ul li { display: grid; grid-template-columns: 34px 1fr; gap: 9px; align-items: center; font-size: 16px; line-height: 1.15; }
+.kit img { width: 34px; height: 34px; object-fit: contain; }
+.kit b { display: block; font-size: 18px; }
+.side { display: grid; gap: 18px; min-width: 0; }
+.tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.tabs button { flex: 1; min-height: 44px; cursor: pointer; font: inherit; color: var(--ink); background: #fff; border: 3px solid var(--ink); border-radius: 12px 9px 13px 8px; touch-action: manipulation; }
+.tabs .tabOn { background: var(--sun); }
+.podium { display: grid; grid-template-columns: 1fr 1.1fr 1fr; align-items: end; gap: 4px; margin-bottom: 8px; text-align: center; }
+.podium > div { min-width: 0; display: grid; gap: 2px; }
+.podium .name { font-size: clamp(14px, 3.7vw, 16px); line-height: 1.05; hyphens: auto; }
+.podium b { font-weight: 400; font-size: 19px; font-variant-numeric: tabular-nums; }
+.podium i { display: grid; place-items: center; font-style: normal; font-size: 30px; border: 3px solid var(--ink); border-radius: 9px 7px 0 0; background: #cfd6e6; height: 58px; }
+.podium .step1 i { height: 84px; font-size: 42px; background: var(--sun); }
+.podium .step2 i { height: 42px; background: #d99a63; }
+.podium .me .name { background: var(--sun); border-radius: 7px; padding: 1px 4px; }
+.records { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.three { grid-template-columns: repeat(3, 1fr); margin-bottom: 12px; }
+.records dt { font-size: 15px; line-height: 1.1; }
+.records dd { margin: 0; font-size: 25px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.records em { display: block; width: max-content; padding: 1px 7px; font-style: normal; font-size: 14px; background: var(--sun); border: 2px solid var(--ink); border-radius: 7px 6px 8px 5px; }
+.small { margin-top: 14px !important; padding-top: 10px; border-top: 2px dashed rgba(30, 27, 46, 0.35); font-size: 16px; }
+.board { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow-y: auto; }
+.board li { display: grid; grid-template-columns: 30px 1fr auto; gap: 8px; padding: 6px 8px; border-bottom: 2px dashed rgba(30, 27, 46, 0.2); }
+.board b { font-weight: 400; font-variant-numeric: tabular-nums; }
+.name { min-width: 0; overflow-wrap: anywhere; }
+.board .me { position: sticky; top: 0; bottom: 0; background: var(--sun); border-radius: 9px; }
+.empty, .wait { font-size: 18px; }
+.wait { padding: 40px 0; text-align: center; font-size: 24px; color: #fff; }
+.err { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px; color: #fff; background: #8f1d2c; border: 3px solid var(--ink); border-radius: 12px; }
+
+.result { display: grid; gap: 14px; justify-items: center; }
+.result > img { height: 170px; }
+.result > div { width: 100%; }
+.result h2 { margin: 0; font-size: 36px; }
+.says { font-size: 20px; }
+.big { margin: 10px 0 4px !important; font-size: 52px; line-height: 1; }
+.big em { display: inline-block; margin-left: 12px; padding: 4px 10px; vertical-align: middle; font-style: normal; font-size: 18px; background: var(--sun); border: 2px solid var(--ink); border-radius: 9px 7px 10px 6px; }
+.ticks { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 4px; }
+.ticks li { padding-left: 26px; position: relative; }
+.ticks li::before { content: ''; position: absolute; left: 2px; top: 4px; width: 12px; height: 12px; border: 2px solid var(--ink); border-radius: 4px; background: #fff; }
+.ticks .yes::before { background: var(--mint); }
+.pay { margin: 14px 0 !important; font-size: 20px; }
+.pay b { font-weight: 400; font-size: 25px; }
+.buttons { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+@media (min-width: 760px) {
+  .menu { padding: 20px 24px 40px; gap: 24px; }
+  .hero { grid-template-columns: 1.1fr 1fr; align-items: end; }
+  .cols { grid-template-columns: 1.25fr 1fr; }
+  .result { grid-template-columns: 240px 1fr; align-items: center; margin-top: 6vh; }
+  .result > img { height: 330px; }
+}
+@media (max-width: 480px) {
+  .playing .btnText { display: none; }
+  .hud { width: calc(100vw - 136px); }
+  .metres { font-size: 26px; }
+  .talk { max-width: 38vw; padding: 5px 9px; font-size: 17px; }
+}
+/* a phone on its side: the numbers go in one row, or they would cover half the mountain */
+@media (max-height: 480px) {
+  .hud { display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 3px 16px; }
+  .dawn, .next, .pop { flex: 0 0 100%; }
+  .power { width: 34px; padding: 2px 3px 7px; }
+  .power img { height: 21px; }
+  .talk { display: none; } /* no room for him to talk without covering the road */
+}
