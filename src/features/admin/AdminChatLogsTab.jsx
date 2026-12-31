@@ -120,7 +120,40 @@ const PendingTag = () => (
   </span>
 );
 
-const EditedTag = () => <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontStyle: 'italic' }}>(edited)</span>;
+const editedStyle = { fontSize: '10px', color: 'var(--text-muted)', fontStyle: 'italic' };
+
+// Gone for the players, kept in the database (migration 0112).
+const DeletedTag = ({ at }) => (
+  <span title={`Deleted ${formatTimestamp(at)}. Players no longer see it.`} style={{ fontSize: '10px', fontWeight: 700, color: 'var(--color-error)', textTransform: 'uppercase', letterSpacing: '0.04em', flexShrink: 0 }}>
+    Deleted
+  </span>
+);
+
+// "(edited)" opens what the message said before, the original first.
+const EditedTag = ({ versions = [] }) => {
+  const [open, setOpen] = useState(false);
+  if (!versions.length) return <span style={editedStyle}>(edited)</span>;
+  return (
+    <>
+      <button
+        type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+        style={{ ...editedStyle, background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', textDecoration: 'underline', fontFamily: 'inherit' }}
+      >
+        (edited, {open ? 'hide' : 'show'} {versions.length} earlier)
+      </button>
+      {open && (
+        <ol style={{ flexBasis: '100%', listStyle: 'none', margin: '2px 0 0', padding: '0 0 0 10px', borderLeft: '2px solid var(--glass-border)', textAlign: 'left' }}>
+          {versions.map((v, i) => (
+            <li key={v.until} style={{ marginBottom: '6px' }}>
+              <div style={{ color: 'var(--text-muted)' }}>{i === 0 ? 'Original' : `Edit ${i}`}, until {formatTimestamp(v.until)}</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', wordBreak: 'break-word', whiteSpace: 'pre-wrap' }}>{v.body || '(no text)'}</div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </>
+  );
+};
 
 /* --- MEDIA ATTACHMENT (mime-aware: image / audio / video) --- */
 const MediaAttachment = ({ attachmentId }) => {
@@ -323,7 +356,7 @@ export default function AdminChatLogsTab({ charIndex, npcs = [], version = 0 }) 
       .then(({ data }) => {
         if (!active) return;
         const results = (data.results || []).map(r => {
-          const base = { mode: r.mode, id: `${r.mode}-${r.id}`, messageId: r.id, body: r.body, created_at: r.created_at };
+          const base = { mode: r.mode, id: `${r.mode}-${r.id}`, messageId: r.id, body: r.body, created_at: r.created_at, deletedAt: r.deleted_at };
           if (r.mode === 'direct') return { ...base, participants: `${r.from_name} ↔ ${r.to_name}`, jump: { key: [r.sender_id, r.recipient_id].sort((a, b) => a - b).join('-') } };
           if (r.mode === 'npc') {
             const userLabel = r.user_name || `User #${r.user_id}`;
@@ -411,7 +444,7 @@ export default function AdminChatLogsTab({ charIndex, npcs = [], version = 0 }) 
 
   useEffect(() => {
     if (viewMode !== 'npc' || !selectedNpc) { setConvos([]); return; }
-    const url = `/admin/chat/npc-conversations/${selectedNpc.id}`;
+    const url = `/admin/chat/npc-conversations/${selectedNpc.id}?deleted=1`;
     api.get(url).then(res => {
       const rows = (res.data.conversations || []).map(r => ({
         userId: r.user_id, charName: r.char_name || '', charClan: getCharInfoByUserId(r.user_id).clan,
@@ -631,7 +664,7 @@ export default function AdminChatLogsTab({ charIndex, npcs = [], version = 0 }) 
           <MessagePanel
             key={threadUrl}
             {...panel}
-            participants={{ groupName: selectedGroup.name, groupIcon: selectedGroup.icon }}
+            participants={{ groupName: selectedGroup.name, groupIcon: selectedGroup.icon, deletedAt: selectedGroup.deleted_at }}
             mode="group"
           />
         )}
@@ -765,6 +798,7 @@ const GroupList = ({ list, selected, onSelect, query }) => list.map(g => {
         <span style={{ fontWeight: 800, color: 'var(--text-color)', fontSize: '0.95rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}><Highlight text={g.name} query={query} /></span>
         {typeof g.member_count === 'number' && <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>{g.member_count} member{g.member_count === 1 ? '' : 's'}</span>}
       </div>
+      {g.deleted_at && <span style={{ marginLeft: 'auto' }}><DeletedTag at={g.deleted_at} /></span>}
     </button>
   );
 });
@@ -785,6 +819,7 @@ const GlobalSearchResults = ({ results, query, onSelect }) => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
             <ModeBadge mode={r.mode} />
             <span style={{ fontWeight: 700, fontSize: '0.85rem', color: 'var(--text-color)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.participants}</span>
+            {r.deletedAt && <DeletedTag at={r.deletedAt} />}
           </div>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
             <Highlight text={r.body} query={query} />
@@ -847,6 +882,7 @@ function MessagePanel({ messages, participants, reactionsByMsgId, loading, error
       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
         <div className={styles.avatarCircle} style={{ width: '30px', height: '30px' }}><GroupIconGlyph icon={participants.groupIcon} size={26} /></div>
         <span style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-color)' }}>{participants.groupName}</span>
+        {participants.deletedAt && <DeletedTag at={participants.deletedAt} />}
       </div>
     );
     return (
@@ -915,7 +951,9 @@ function MessagePanel({ messages, participants, reactionsByMsgId, loading, error
                 <ReactionRow reactions={reactions} />
                 <div className={styles.messageTime} style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
                   <span>{formatTimestamp(msg.created_at, false)}</span>
-                  {msg.edited ? <EditedTag /> : null}
+                  {/* In a deleted group, only what had gone before the group itself. */}
+                  {msg.deleted_at && msg.deleted_at !== participants.deletedAt ? <DeletedTag at={msg.deleted_at} /> : null}
+                  {msg.edited ? <EditedTag versions={msg.versions} /> : null}
                   {mode === 'npc' && msg.status === 'queued' ? <PendingTag /> : null}
                   {mode === 'direct' ? <StatusIcon msg={msg} /> : null}
                 </div>
